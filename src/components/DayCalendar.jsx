@@ -5,6 +5,7 @@ import {
   addDays,
   cleanRepeat,
   leaveAfterRemoval,
+  leaveSeriesEdit,
   monthlyDateLabel,
   monthlyWeekdayLabel,
   presetRule,
@@ -158,6 +159,7 @@ export function DayCalendar({ mode, monthKey, entries, staffList, taskList = [],
   const [focusIso, setFocusIso] = useState(null);
   const [repeatEdit, setRepeatEdit] = useState(null);
   const [seriesRemove, setSeriesRemove] = useState(null);
+  const [seriesEdit, setSeriesEdit] = useState(null);
   const [confirm, confirmDialog] = useConfirm();
   const seenLong = useRef(0);
   const cells = monthCells(monthKey);
@@ -210,20 +212,19 @@ export function DayCalendar({ mode, monthKey, entries, staffList, taskList = [],
     setFocusIso(null);
   };
 
-  const commit = (event) => {
-    event.preventDefault();
+  const buildPayload = () => {
     const shortName = draft.shortName.trim();
-    if (!shortName) return;
+    if (!shortName) return null;
     const sessions = sessionIds(draft);
-    if (!sessions.length) return;
+    if (!sessions.length) return null;
     const task = leave ? null : teachTaskOf({ taskId: draft.type, topic: draft.topic }, teachTasks);
-    if (!leave && !task) return;
+    if (!leave && !task) return null;
     const from = draft.from || draft.iso;
     const to = draft.to || from;
-    if (!from || !to || from > to) return;
+    if (!from || !to || from > to) return null;
     const repeat = cleanRepeat(draft.repeat, from);
     const staffId = (staffList || []).find((person) => String(person.shortName || '').trim() === shortName)?.id || draft.staffId || '';
-    onSave({
+    return {
       id: draft.id || `${leave ? 'leave' : 'study'}_${Date.now()}`,
       iso: from,
       from,
@@ -242,7 +243,34 @@ export function DayCalendar({ mode, monthKey, entries, staffList, taskList = [],
         ? { exdates: draft.exdates.filter(day => day >= from) }
         : {}),
       createdAt: draft.createdAt || Date.now()
-    });
+    };
+  };
+
+  const commit = (event) => {
+    event.preventDefault();
+    const payload = buildPayload();
+    if (!payload) return;
+    const stored = draft.id
+      ? ((entries || []).find((item) => item.id === draft.id) || draft)
+      : null;
+    const day = focusIso || stored?.from || stored?.iso;
+    if (stored && seriesLeave(stored) && day) {
+      setSeriesEdit({ row: stored, iso: day, scope: 'one', payload });
+      return;
+    }
+    onSave(payload);
+    setDraft(null);
+    setRepeatEdit(null);
+    setFocusIso(null);
+  };
+
+  const applySeriesEdit = () => {
+    const { row, iso, scope, payload } = seriesEdit;
+    const { keep, created } = leaveSeriesEdit(row, iso, scope, payload);
+    if (!keep) onDelete(row.id);
+    else onSave(keep);
+    if (created) onSave(created);
+    setSeriesEdit(null);
     setDraft(null);
     setRepeatEdit(null);
     setFocusIso(null);
@@ -591,6 +619,39 @@ export function DayCalendar({ mode, monthKey, entries, staffList, taskList = [],
             <div className="day-cal-actions">
               <button type="button" className="action-btn" onClick={() => setSeriesRemove(null)}>Hủy</button>
               <button type="button" className="action-btn danger" onClick={applySeriesRemove}>Xóa</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {seriesEdit && (
+        <div className="modal-overlay series-remove-overlay" onMouseDown={() => setSeriesEdit(null)}>
+          <div className="modal-content day-cal-form series-remove-dialog" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <span>{seriesEdit.row.repeat?.freq
+                ? (leave ? 'Sửa ngày nghỉ định kỳ' : 'Sửa ngày dạy định kỳ')
+                : (leave ? 'Sửa nghỉ dài hạn' : 'Sửa dạy dài hạn')}</span>
+              <button type="button" className="day-cal-close" onClick={() => setSeriesEdit(null)}>×</button>
+            </div>
+            <p className="day-cal-study-long-hint">
+              {seriesEdit.row.shortName ? `${seriesEdit.row.shortName} · ` : ''}{vnDate(seriesEdit.iso)}
+            </p>
+            <fieldset className="form-group repeat-end">
+              <label>
+                <input type="radio" name="series-edit" checked={seriesEdit.scope === 'one'} onChange={() => setSeriesEdit({ ...seriesEdit, scope: 'one' })} />
+                {leave ? 'Ngày nghỉ này' : 'Ngày dạy này'}
+              </label>
+              <label>
+                <input type="radio" name="series-edit" checked={seriesEdit.scope === 'following'} onChange={() => setSeriesEdit({ ...seriesEdit, scope: 'following' })} />
+                {leave ? 'Ngày nghỉ này và các ngày tiếp theo' : 'Ngày dạy này và các ngày tiếp theo'}
+              </label>
+              <label>
+                <input type="radio" name="series-edit" checked={seriesEdit.scope === 'all'} onChange={() => setSeriesEdit({ ...seriesEdit, scope: 'all' })} />
+                {leave ? 'Tất cả ngày nghỉ' : 'Tất cả ngày dạy'}
+              </label>
+            </fieldset>
+            <div className="day-cal-actions">
+              <button type="button" className="action-btn" onClick={() => setSeriesEdit(null)}>Hủy</button>
+              <button type="button" className="action-btn primary" onClick={applySeriesEdit}>Lưu</button>
             </div>
           </div>
         </div>

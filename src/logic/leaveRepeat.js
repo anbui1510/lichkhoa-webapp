@@ -233,6 +233,80 @@ function withExdates(entry, dates) {
 }
 
 /**
+ * Sửa series nghỉ/dạy theo phạm vi (giống xóa).
+ * @returns {{ keep: object|null, created: object|null }}
+ * - all: cập nhật toàn bộ entry (cùng id)
+ * - one: loại ngày khỏi gốc + tạo entry 1 ngày với patch
+ * - following: cắt gốc trước ngày đó + tạo entry mới từ ngày đó với patch
+ */
+export function leaveSeriesEdit(entry, iso, scope, patch) {
+  if (!entry) return { keep: null, created: null };
+  const start = occurrenceStartOn(entry, iso) || iso;
+  const nextPatch = { ...(patch || {}) };
+  delete nextPatch.id;
+
+  if (scope === 'all' || !seriesLeave(entry)) {
+    return {
+      keep: {
+        ...entry,
+        ...nextPatch,
+        id: entry.id,
+        iso: nextPatch.from || nextPatch.iso || entry.from || entry.iso,
+      },
+      created: null,
+    };
+  }
+
+  const keep = leaveAfterRemoval(entry, start, scope === 'following' ? 'following' : 'one');
+  const kind = String(entry.id || '').startsWith('study') ? 'study' : 'leave';
+  const createdId = `${kind}_${Date.now()}`;
+
+  if (scope === 'one') {
+    const created = {
+      ...entry,
+      ...nextPatch,
+      id: createdId,
+      from: start,
+      to: start,
+      iso: start,
+      createdAt: Date.now(),
+    };
+    delete created.repeat;
+    delete created.exdates;
+    return { keep, created };
+  }
+
+  // following
+  const to = nextPatch.to && String(nextPatch.to) >= start
+    ? nextPatch.to
+    : (entry.to && String(entry.to) >= start ? entry.to : start);
+  let repeat = nextPatch.repeat;
+  if (repeat?.freq) {
+    repeat = retargetRepeat(cleanRepeat(repeat, start) || repeat, start);
+  } else if (entry.repeat?.freq && nextPatch.repeat !== null) {
+    repeat = retargetRepeat(entry.repeat, start);
+  } else {
+    repeat = null;
+  }
+  const created = {
+    ...entry,
+    ...nextPatch,
+    id: createdId,
+    from: start,
+    iso: start,
+    to,
+    createdAt: Date.now(),
+  };
+  if (repeat) created.repeat = repeat;
+  else delete created.repeat;
+  if (Array.isArray(created.exdates)) {
+    created.exdates = created.exdates.filter((day) => day >= start);
+    if (!created.exdates.length) delete created.exdates;
+  }
+  return { keep, created };
+}
+
+/**
  * scope `one` drops that occurrence. `following` keeps only days before it.
  * Returns null when nothing of the registration remains.
  */
