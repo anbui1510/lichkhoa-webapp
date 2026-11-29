@@ -62,7 +62,18 @@ export function TaskManager({
     if (isNew && linkedTask) {
       onUpdateTask({ ...linkedTask, ...payload });
     } else if (isNew) {
-      onAddTask({ id: `task_${Date.now()}`, ...payload });
+      // Giữ session/blocker/triggerRT/delta từ bản copy (editor payload không có các field seed này).
+      const draft = editing && typeof editing === 'object' ? editing : {};
+      const { copyOf: _copyOf, sourceCode: _sourceCode, ...fromDraft } = draft;
+      onAddTask({
+        id: `task_${Date.now()}`,
+        session: 'SANG_CHIEU',
+        blocker: true,
+        triggerRT: false,
+        delta: 0,
+        ...fromDraft,
+        ...payload,
+      });
     } else {
       onUpdateTask({ ...editing, ...payload });
     }
@@ -95,13 +106,15 @@ export function TaskManager({
       deltaRt: task.deltaRt,
       deltaVg: task.deltaVg,
       buMode: task.buMode,
-      delta: task.delta,
+      delta: task.delta ?? 0,
       bgColor: task.bgColor,
       textColor: task.textColor,
       description: task.description,
       fixedDays: task.fixedDays,
       fixedSlots: task.fixedSlots,
-      session: task.session,
+      session: task.session || 'SANG_CHIEU',
+      blocker: task.blocker !== false,
+      triggerRT: !!task.triggerRT,
       locks: task.locks,
       owners: task.owners,
       ownerOrder: task.ownerOrder,

@@ -10,6 +10,7 @@ import {
 import { metaObjectToRows, metaRowsToObject } from '../src/logic/sheetStore/tableUtils.js';
 import { blankWeekSeparatorRow, WEEK_SPECIALTY_SECTION_LABEL } from '../src/logic/cathSchedule.js';
 import { mergeTasksOnPull } from '../src/logic/tasksPullMerge.js';
+import { assertCriticalSheetTabsWritten } from '../src/logic/sheetStore/assertCriticalSheetTabs.js';
 
 const EDITOR_FIELDS = ['display', 'warn', 'rotate', 'categoryLabel'];
 
@@ -121,6 +122,57 @@ test('TC-F218-06: mergeTasksOnPull giữ customCategories local khi tasksAt fres
   const next = mergeTasksOnPull(local, remote);
   assert.equal(next.departments[0].tasks[0].display, 'lower');
   assert.equal(next.departments[0].customCategories[0].key, 'CUSTOM_1');
+});
+
+test('TC-F218-07: assertCriticalSheetTabsWritten báo lỗi khi Task skipped', () => {
+  const store = { departments: [{ id: 'd1', tasks: [{ id: 't1' }], staff: [] }] };
+  assert.throws(
+    () => assertCriticalSheetTabsWritten({ written: ['LichTuan'], skipped: ['Task'] }, store),
+    (err) => err?.status === 403 && /tab Task/i.test(err.message),
+  );
+  assert.throws(
+    () => assertCriticalSheetTabsWritten({ written: ['LichTuan'], skipped: [] }, store),
+    (err) => err?.status === 403 && /không gồm tab Task/i.test(err.message),
+  );
+  assert.doesNotThrow(() => assertCriticalSheetTabsWritten(
+    { written: ['Task', 'LichTuan'], skipped: [] },
+    store,
+  ));
+});
+
+test('TC-F218-08: header Task — locksJson rồi display/warn/rotate/categoryLabel', () => {
+  const locksAt = TASK_HEADERS.indexOf('locksJson');
+  assert.ok(locksAt >= 0);
+  assert.deepEqual(TASK_HEADERS.slice(locksAt), [
+    'locksJson', 'display', 'warn', 'rotate', 'categoryLabel',
+  ]);
+});
+
+test('TC-F218-09: copy draft → export giữ session/blocker/triggerRT', () => {
+  // Giả lập object sau handleSave (new + fromDraft + payload editor).
+  const copied = {
+    id: 'task_copy',
+    code: 'TN2',
+    name: 'Trực Ngày',
+    category: 'THUONG_TRUC',
+    session: 'SANG',
+    blocker: true,
+    triggerRT: false,
+    delta: 0,
+    scope: 'week',
+    display: 'both',
+    warn: true,
+    rotate: false,
+    owners: [],
+    ownerOrder: [],
+    fixedDays: [],
+    fixedSlots: [],
+    locks: [],
+  };
+  const back = importTaskRows(exportTaskRows([copied]));
+  assert.equal(back[0].session, 'SANG');
+  assert.equal(back[0].blocker, true);
+  assert.equal(back[0].triggerRT, false);
 });
 
 test('TC-F201-CATH-20: hàng phân tách ghi «Lịch chuyên môn»', () => {

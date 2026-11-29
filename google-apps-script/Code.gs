@@ -100,14 +100,18 @@ function doPost(e) {
       var written = [];
       var skipped = [];
       Object.keys(incoming).forEach(function (tabName) {
-        if (tabName === '_meta') return;
+        var rows = incoming[tabName];
+        // F-218 / BR-304-43: ghi customCategories (và key _meta khác) — trước đây bỏ qua cả tab _meta.
+        if (tabName === '_meta') {
+          if (applyMetaFromPush_(ss, rows)) written.push('_meta');
+          return;
+        }
         var accessId = TAB_ACCESS[tabName];
         if (!accessId) return;
         if (!canEdit_(actor, accessId)) {
           skipped.push(tabName);
           return;
         }
-        var rows = incoming[tabName];
         // BR-304-19: không để local trống xóa loginEmail vừa sửa tay trên Sheet.
         if (tabName === 'NhanSu') {
           rows = mergeNhanSuPreserveLogin_(sheetValues_(ss, 'NhanSu'), rows);
@@ -361,6 +365,43 @@ function writeSheet_(ss, name, rows) {
   sh.clearContents();
   if (!rows || !rows.length) return;
   sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+/**
+ * F-218 / BR-304-43 — merge key/_meta từ FE (trừ updatedAt — do touchMetaUpdatedAt_).
+ * @returns {boolean} true nếu có thay đổi giá trị (không kể updatedAt)
+ */
+function applyMetaFromPush_(ss, rows) {
+  if (!rows || !rows.length) return false;
+  var sh = ss.getSheetByName('_meta') || ss.insertSheet('_meta');
+  var existing = sh.getDataRange().getValues();
+  var map = {};
+  var order = [];
+  for (var i = 0; i < existing.length; i++) {
+    var ek = String(existing[i][0] || '').trim();
+    if (!ek) continue;
+    if (!Object.prototype.hasOwnProperty.call(map, ek)) order.push(ek);
+    map[ek] = existing[i][1];
+  }
+  var changed = false;
+  for (var j = 0; j < rows.length; j++) {
+    var key = String(rows[j][0] || '').trim();
+    if (!key || key === 'updatedAt') continue;
+    var val = rows[j].length > 1 ? rows[j][1] : '';
+    if (!Object.prototype.hasOwnProperty.call(map, key)) order.push(key);
+    if (String(map[key] == null ? '' : map[key]) !== String(val == null ? '' : val)) {
+      map[key] = val;
+      changed = true;
+    }
+  }
+  if (!changed) return false;
+  var out = [];
+  for (var k = 0; k < order.length; k++) {
+    out.push([order[k], map[order[k]]]);
+  }
+  sh.clearContents();
+  if (out.length) sh.getRange(1, 1, out.length, 2).setValues(out);
+  return true;
 }
 
 /**

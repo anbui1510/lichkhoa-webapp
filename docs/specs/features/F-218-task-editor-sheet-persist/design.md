@@ -10,7 +10,9 @@ Cùng lỗ hổng: `warn`, `rotate` (editor) và `customCategories` (nhóm mới
 
 | Layer | File | Trách nhiệm |
 |-------|------|-------------|
-| Headers | `src/logic/sheetStore/constants.js` | `display`, `warn`, `rotate`, `categoryLabel` |
+| Headers | `src/logic/sheetStore/constants.js` | `display`, `warn`, `rotate`, `categoryLabel` (sau `locksJson`) |
+| Push guard | `assertCriticalSheetTabsWritten` | Task/`NhanSu` skipped → lỗi FE |
+| GAS `_meta` | `applyMetaFromPush_` | merge `customCategories` khi push (cần deploy lại Web App) |
 | Mapper | `src/logic/sheetStore/task.js` | import/export + `importCustomCategories` |
 | Bundle | `src/logic/sheetStore/bundle.js` | `_meta.customCategories` |
 | Merge | `src/logic/tasksPullMerge.js` | giữ `customCategories` khi `tasksAt` fresh |
