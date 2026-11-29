@@ -14,5 +14,5 @@
 | 3 | Toolbar Public/Unpublish | [x] |
 | 4 | Tests TC-F212-01..04 | [x] |
 | 5 | `publish_meta` Sheet + merge remote | [x] |
-| 6 | Banner Công bố / Thu hồi luôn hiện | [x] |
-| 7 | Tests TC-F212-05..06 | [x] |
+| 6 | Toolbar Công bố/Thu hồi + ConfirmDialog (bỏ banner CTA Mod) | [x] |
+| 7 | Tests TC-F212-05..07 | [x] |
