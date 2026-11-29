@@ -40,6 +40,8 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-05 | 5 | Pin bác sĩ trước; task tuần theo thứ tự Quản lý Task; task tháng / P, BÙ, CT, H không pour tuần |
 | BR-201-06 | Session | Task khoa chỉ slot Sáng/Chiều đã chọn; khóa chỉ block session đó |
 | BR-201-07 | Bấm nút «Tự động xếp lịch» | Confirm «Bạn có chắc chắn muốn tự động xếp lịch không?» — Hủy thì không chạy; Đồng ý thì sinh lại lưới từ tháng/nghỉ/task (mọi lần bấm) |
+| BR-201-08 | Hàng task dưới (TT chính/phụ, TTCC…) `source=month` | Luôn đồng bộ tên từ lịch tháng theo ngày/session — không bị cathGrid rỗng khóa |
+| BR-201-09 | Lưới tuần | Luôn 1 hàng trống giữa BS cuối và khối lịch chuyên môn; hàng đó merge ô đầu → ô cuối |
 
 ## Test cases (manual / future automated)
 
@@ -57,6 +59,8 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-07 | `normalizeWeekStartIso` | ISO hợp lệ giữ nguyên |
 | TC-F201-08 | `buildWeekDays('')` | 7 ngày, `dateStr` không chứa NaN |
 | TC-F201-11 | Bấm auto lần 2 | Confirm → sinh lại (stamp `autoScheduleAt`, lưới HOT loadData) |
+| TC-F201-CATH-12 | month + cathGrid stub `''` | Vẫn hiện tên từ monthGrid |
+| TC-F201-CATH-13 | `weekCathSeparatorMerge(n, w)` | Một merge `colspan=w` tại hàng n |
 
 Automated hiện có: `buildWeekDays` / `addIsoDays` có thể unit test — chưa bắt buộc trong PR này.
 

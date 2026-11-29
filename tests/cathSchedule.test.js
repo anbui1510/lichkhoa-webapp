@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATH_ADD_SLOT_KEY,
+  blankWeekSeparatorRow,
   buildCathDisplayRows,
   cathMonthKeyForRole,
   cathRolesForWeekGrid,
@@ -11,6 +12,7 @@ import {
   normalizePersistedCathRoles,
   resolveCathRoles,
   scrubCathTokensFromWeekGrid,
+  weekCathSeparatorMerge,
 } from '../src/logic/cathSchedule.js';
 
 test('TC-F201-CATH-01: không còn ép Rash/PM mặc định', () => {
@@ -138,6 +140,33 @@ test('TC-F201-CATH-06: buildCathDisplayRows đọc monthGrid theo monthKey đã 
     monthRoles: [{ key: 'ttcc_chinh', label: 'TTCC chính' }],
   });
   assert.equal(rows[0][3], 'THỊNH');
+});
+
+test('TC-F201-CATH-12: source=month luôn đọc tháng dù cathGrid có stub rỗng', () => {
+  const rows = buildCathDisplayRows({
+    roles: [{ key: 'tt_chinh', label: 'TT chính', source: 'month', monthKey: 'tt_chinh' }],
+    days: [{ iso: '2026-11-24' }],
+    sessions: ['S', 'C'],
+    monthGrid: {
+      '2026-11-24|tt_chinh|S': 'HƯNG',
+      '2026-11-24|tt_chinh|C': 'AN',
+    },
+    cathGrid: {
+      '2026-11-24|tt_chinh|S': '',
+      '2026-11-24|tt_chinh|C': '',
+    },
+    monthRoles: [{ key: 'tt_chinh', label: 'TT chính' }],
+  });
+  assert.equal(rows[0][3], 'HƯNG');
+  assert.equal(rows[0][4], 'AN');
+});
+
+test('TC-F201-CATH-13: hàng trống phân tách merge full width', () => {
+  assert.deepEqual(blankWeekSeparatorRow(4), ['', '', '', '']);
+  assert.deepEqual(weekCathSeparatorMerge(7, 18), [
+    { row: 7, col: 0, rowspan: 1, colspan: 18 },
+  ]);
+  assert.deepEqual(weekCathSeparatorMerge(0, 1), []);
 });
 
 test('TC-F201-CATH-03: thêm dòng month đọc label từ monthRoles', () => {

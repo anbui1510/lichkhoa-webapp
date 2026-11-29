@@ -151,10 +151,13 @@ export async function exportWeekScheduleToPdf({
   ];
   const headSub = days.flatMap(() => sessions.map((id) => sessionLabel(id)));
 
-  const cathStart = staffList.length;
+  const sepIndex = staffList.length;
+  const cathStart = staffList.length + 1;
   const alertStart = cathStart + (cathRows || []).length;
+  const sepRow = Array.from({ length: (rowData[0]?.length || weekWidth) }, () => '');
   const body = [
     ...rowData.map((row, index) => [String(index + 1), ...row]),
+    ['', ...sepRow],
     ...(cathRows || []).map((row) => ['', ...row]),
     ...alertData.map((row) => ['', ...row])
   ];
@@ -203,9 +206,11 @@ export async function exportWeekScheduleToPdf({
       if (data.section !== 'body') return;
       const bodyRow = data.row.index;
       const isAlert = bodyRow >= alertStart;
+      const isSep = bodyRow === sepIndex;
       const isCath = bodyRow >= cathStart && bodyRow < alertStart;
       const dataCol = data.column.index - 1;
       if (data.column.index === 0) return;
+      if (isSep) return;
       if (isCath) {
         const task = matchTask(cathRows[bodyRow - cathStart]?.[0], taskList);
         const dayCell = dataCol >= FIXED_COLS && dataCol < noteCol;

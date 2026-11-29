@@ -19,10 +19,12 @@ import {
   shiftMonthKey,
 } from '../logic/monthSchedule';
 import {
+  blankWeekSeparatorRow,
   buildCathDisplayRows,
   CATH_ADD_SLOT_KEY,
   cathRolesForWeekGrid,
   resolveCathRoles,
+  weekCathSeparatorMerge,
 } from '../logic/cathSchedule';
 import { attachPaletteDrop } from '../logic/paletteDrop';
 import { attachCellDragSwap } from '../logic/cellDragSwap';
@@ -547,9 +549,13 @@ export function SheetView({
     monthRoles: monthRolesForCath,
   });
   const doctorCount = weekStaff.length;
-  const cathStart = doctorCount;
   const noteCol = FIXED_COLS + 7 * sessions.length;
   const weekWidth = noteCol + 1;
+  // Luôn 1 hàng trống merge giữa BS cuối và lịch chuyên môn (TT…).
+  const sepRow = blankWeekSeparatorRow(weekWidth);
+  const sepIndex = doctorCount;
+  const cathStart = doctorCount + 1;
+  const sepMerges = weekCathSeparatorMerge(sepIndex, weekWidth);
   const freezeRows = Math.max(0, Number(scheduleData.freeze?.week?.rows) || 0);
   // Stored 0 vẫn nâng lên 1 (BÁC SĨ).
   const storedFreezeCols = scheduleData.freeze?.week?.cols;
@@ -562,7 +568,9 @@ export function SheetView({
     })
     : null;
   const alertIndex = alertLine ? cathStart + cathRoles.length : -1;
-  const weekData = alertLine ? [...rowData, ...cathRows, alertLine] : [...rowData, ...cathRows];
+  const weekData = alertLine
+    ? [...rowData, sepRow, ...cathRows, alertLine]
+    : [...rowData, sepRow, ...cathRows];
 
   const topHeaders = [
     'BÁC SĨ',
@@ -582,17 +590,17 @@ export function SheetView({
   const paintKey = `${dataKey}|${alertRows.join('|')}`;
   return {
     sessions, alertRows, roomNames, rowData, cathRoles, cathRows,
-    doctorCount, cathStart, noteCol, freezeRows, freezeCols, alertLine, alertIndex,
+    doctorCount, sepIndex, sepMerges, cathStart, noteCol, freezeRows, freezeCols, alertLine, alertIndex,
     weekData, topHeaders, subHeaders, gridShape, paintKey
   };
   }, [scheduleData, staffList, weekStaff, taskList, leaveEntries, studyEntries, currentStartDate, days, grid, warnings, roomWarnings]);
   const {
     sessions, alertRows, roomNames, rowData, cathRoles, cathRows,
-    doctorCount, cathStart, noteCol, freezeRows, freezeCols, alertLine, alertIndex,
+    doctorCount, sepIndex, sepMerges, cathStart, noteCol, freezeRows, freezeCols, alertLine, alertIndex,
     weekData, topHeaders, subHeaders, gridShape, paintKey
   } = weekModel;
   weekEditRef.current = {
-    rowData, cathRoles, cathStart, doctorCount, days, sessions, noteCol, alertIndex
+    rowData, cathRoles, cathStart, doctorCount, sepIndex, days, sessions, noteCol, alertIndex
   };
 
   describeRef.current = (row, col) => {
@@ -633,7 +641,7 @@ export function SheetView({
       hotInstanceRef.current = null;
     }
 
-    alertMergeRef.current = [];
+    alertMergeRef.current = sepMerges;
 
     const colCount = weekData[0]?.length || 0;
     const savedCols = weekSizeRef.current.cols;
@@ -702,13 +710,14 @@ export function SheetView({
       selectionMode: 'multiple',
       fillHandle: true,
       outsideClickDeselects: false,
-      mergeCells: combineMerges([], weekMergesRef.current),
+      mergeCells: combineMerges(sepMerges, weekMergesRef.current),
       ...rectSelectionHooks(),
       cells(row, col) {
         const cellProperties = {};
         const meta = weekEditRef.current;
         const desc = describeRef.current(row, col);
         const isAlert = meta.alertIndex >= 0 && row === meta.alertIndex;
+        const isSep = meta.sepIndex != null && row === meta.sepIndex;
         const isCath = row >= meta.cathStart && row < meta.cathStart + meta.cathRoles.length;
         const role = isCath ? meta.cathRoles[row - meta.cathStart] : null;
         const isNote = col === meta.noteCol;
@@ -716,7 +725,13 @@ export function SheetView({
         const cathEditable = isCath && role?.source === 'local' && role?.key !== CATH_ADD_SLOT_KEY && (
           col === 0 || (col >= FIXED_COLS && col < meta.noteCol)
         );
-        if (readOnlyRef.current || isAlert || (isCath && !cathEditable) || (!isCath && col < FIXED_COLS && !isBalance && !isNote)) {
+        if (
+          readOnlyRef.current
+          || isAlert
+          || isSep
+          || (isCath && !cathEditable)
+          || (!isCath && !isSep && col < FIXED_COLS && !isBalance && !isNote)
+        ) {
           cellProperties.readOnly = true;
         }
         const wrapMode = desc?.style?.wrap;
@@ -727,18 +742,23 @@ export function SheetView({
           const live = weekEditRef.current;
           const liveNote = live.noteCol;
           const liveAlert = live.alertIndex >= 0 && row === live.alertIndex;
+          const liveSep = live.sepIndex != null && row === live.sepIndex;
           const liveCath = row >= live.cathStart && row < live.cathStart + live.cathRoles.length;
           const liveRole = liveCath ? live.cathRoles[row - live.cathStart] : null;
           window.Handsontable.renderers.TextRenderer.apply(this, arguments);
           td.style.removeProperty('background-color');
           td.style.removeProperty('color');
           td.style.fontWeight = '';
-          td.classList.remove('week-warning', 'week-task', 'week-cath-name');
+          td.classList.remove('week-warning', 'week-task', 'week-cath-name', 'week-cath-sep');
           td.removeAttribute('title');
           pinWeekCell(instance, td, col);
           if (liveAlert) {
             const text = String(instance.getDataAtCell(row, col) || '').trim();
             if (text) td.classList.add('week-warning');
+            return;
+          }
+          if (liveSep) {
+            td.classList.add('week-cath-sep');
             return;
           }
           if (liveCath) {
@@ -822,6 +842,7 @@ export function SheetView({
         const meta = weekEditRef.current;
         changes.forEach(([row, col, oldVal, newVal]) => {
           if (oldVal === newVal) return;
+          if (meta.sepIndex != null && row === meta.sepIndex) return;
           if (row >= meta.cathStart && row < meta.cathStart + meta.cathRoles.length) {
             const role = meta.cathRoles[row - meta.cathStart];
             if (!role) return;

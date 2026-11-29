@@ -1369,6 +1369,13 @@ button, input, select, textarea {
   font-weight: 700;
 }
 
+.handsontable td.week-cath-sep {
+  background: transparent !important;
+  border-top: 1px solid #cbd5e1 !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+  pointer-events: none;
+}
+
 .cath-name {
   display: flex;
   align-items: center;

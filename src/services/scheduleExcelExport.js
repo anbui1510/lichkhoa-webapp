@@ -164,8 +164,10 @@ export async function exportWeekScheduleToExcel({
   const alertData = (alertRows || []).length
     ? [buildSessionAlertRow(alertRows, { days, sessions, weekWidth, noteCol })]
     : [];
-  const allRows = [...rowData, ...(cathRows || []), ...alertData];
-  const cathStart = staffList.length;
+  const sepRow = Array.from({ length: weekWidth }, () => '');
+  const allRows = [...rowData, sepRow, ...(cathRows || []), ...alertData];
+  const sepIndex = staffList.length;
+  const cathStart = staffList.length + 1;
   const alertStart = cathStart + (cathRows || []).length;
 
   const wb = new ExcelJS.Workbook();
@@ -220,14 +222,20 @@ export async function exportWeekScheduleToExcel({
   allRows.forEach((rowValues, rowIndex) => {
     const excelRow = dataStartRow + rowIndex;
     const isAlert = rowIndex >= alertStart;
+    const isSep = rowIndex === sepIndex;
     const isCath = rowIndex >= cathStart && rowIndex < alertStart;
-    ws.getCell(excelRow, 1).value = isAlert || isCath ? '' : rowIndex + 1;
+    ws.getCell(excelRow, 1).value = isAlert || isCath || isSep ? '' : rowIndex + 1;
     ws.getCell(excelRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    if (isSep && weekWidth > 1) {
+      mergeSafe(ws, excelRow, dataColOffset, excelRow, dataColOffset + weekWidth - 1);
+    }
 
     rowValues.forEach((value, colIndex) => {
       const excelCol = dataColOffset + colIndex;
       const cell = ws.getCell(excelRow, excelCol);
       cell.value = value ?? '';
+      if (isSep) return;
       if (isCath) {
         const task = matchTask(rowValues[0], taskList);
         const dayCell = colIndex >= FIXED_COLS && colIndex < noteCol;
@@ -251,7 +259,7 @@ export async function exportWeekScheduleToExcel({
         }
         return;
       }
-      const desc = weekDescribe(staffList, days, sessions, noteCol, rowIndex, colIndex);
+      const desc = weekDescribe(staffList, days, sessions, noteCol, rowIndex < sepIndex ? rowIndex : -1, colIndex);
       const style = desc ? cellStyles?.[desc.key] : null;
       const defaults = {};
       if (colIndex >= FIXED_COLS && colIndex < noteCol) {
