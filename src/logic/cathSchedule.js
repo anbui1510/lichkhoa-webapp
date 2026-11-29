@@ -160,6 +160,12 @@ export function cathMonthKeyForRole(role, monthRoles = []) {
   return byLabel?.key || monthKey;
 }
 
+/** Đọc ô tháng cho hàng cath — thử alias key (ttcc ↔ ttcc_chinh, …). */
+export function readMonthCellForCathRole(monthGrid, iso, role, session, monthRoles = []) {
+  const primary = cathMonthKeyForRole(role, monthRoles);
+  return readMonthCell(monthGrid, iso, primary, session);
+}
+
 /**
  * true = bỏ pour lên hàng BS (chỉ hàng task dưới).
  * TT/TTCC: nếu task bật Hiển thị «Lịch Tuần» (display week/both) thì vẫn đổ lên ô BS.
@@ -363,7 +369,7 @@ export function buildCathDisplayRows({ roles, days, sessions, monthGrid, cathGri
       asArray(sessions).forEach((session) => {
         let text = '';
         if (role.source === 'month') {
-          text = readMonthCell(monthGrid, day.iso, monthKey, session);
+          text = readMonthCellForCathRole(monthGrid, day.iso, role, session, monthRoles);
         } else {
           const key = cathCellKey(day.iso, role.key, session);
           text = Object.prototype.hasOwnProperty.call(grid, key)

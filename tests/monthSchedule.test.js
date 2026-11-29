@@ -36,9 +36,19 @@ describe('inferMonthRolesFromGrid', () => {
     assert.deepEqual(roles.map((r) => r.key), ['truc_chinh', 'sn']);
   });
 
-  it('ensureMonthRolesFromGrid keeps explicit roles', () => {
+  it('ensureMonthRolesFromGrid merges missing grid roles', () => {
     const saved = [{ key: 'tc', label: 'TC' }];
-    assert.deepEqual(ensureMonthRolesFromGrid(saved, { '2026-11-01|sn|S': 'x' }), saved);
+    const roles = ensureMonthRolesFromGrid(saved, { '2026-11-01|sn|S': 'x' });
+    assert.equal(roles.length, 2);
+    assert.equal(roles[0].key, 'tc');
+    assert.equal(roles[1].key, 'sn');
+  });
+
+  it('ensureMonthRolesFromGrid không nhân bản alias tc/truc_chinh', () => {
+    const saved = [{ key: 'tc', label: 'TC' }];
+    const roles = ensureMonthRolesFromGrid(saved, { '2026-11-01|truc_chinh|S': 'A' });
+    assert.equal(roles.length, 1);
+    assert.equal(roles[0].key, 'tc');
   });
 
   it('ensureMonthRolesFromGrid fills when list empty and grid has data', () => {

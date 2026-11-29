@@ -71,10 +71,31 @@ export function inferMonthRolesFromGrid(monthGrid) {
   });
 }
 
+/** Alias khóa dòng tháng (vd. tc ↔ truc_chinh) — lưới/SoT có thể lệch key. */
+const MONTH_ROLE_KEY_ALIASES = {
+  tc: ['truc_chinh'],
+  truc_chinh: ['tc'],
+  cot1: ['c1'],
+  c1: ['cot1'],
+  ttcc: ['ttcc_chinh', 'ttcc_phu'],
+  ttcc_chinh: ['ttcc'],
+  ttcc_phu: ['ttcc'],
+};
+
+export function monthRoleKeyAliases(roleKey) {
+  const key = String(roleKey || '').trim();
+  if (!key) return [];
+  const extra = MONTH_ROLE_KEY_ALIASES[key] || [];
+  return [key, ...extra.filter((item) => item && item !== key)];
+}
+
 export function ensureMonthRolesFromGrid(monthRoles, monthGrid) {
   const list = asArray(monthRoles);
-  if (list.length) return list;
-  return inferMonthRolesFromGrid(monthGrid);
+  if (!list.length) return inferMonthRolesFromGrid(monthGrid);
+  const have = new Set(list.map((role) => role.key).filter(Boolean));
+  const covered = (key) => monthRoleKeyAliases(key).some((alias) => have.has(alias));
+  const extra = inferMonthRolesFromGrid(monthGrid).filter((role) => role.key && !covered(role.key));
+  return extra.length ? [...list, ...extra] : list;
 }
 
 export function toISODate(date) {
@@ -148,10 +169,12 @@ export function sessionCellKey(iso, roleKey, session) {
 
 export function readMonthCell(monthGrid, iso, roleKey, session) {
   const grid = monthGrid || {};
-  const key = sessionCellKey(iso, roleKey, session);
-  if (Object.prototype.hasOwnProperty.call(grid, key)) return grid[key] ?? '';
-  if (session === 'S' && Object.prototype.hasOwnProperty.call(grid, `${iso}|${roleKey}`)) {
-    return grid[`${iso}|${roleKey}`] ?? '';
+  for (const rk of monthRoleKeyAliases(roleKey)) {
+    const key = sessionCellKey(iso, rk, session);
+    if (Object.prototype.hasOwnProperty.call(grid, key)) return grid[key] ?? '';
+    if (session === 'S' && Object.prototype.hasOwnProperty.call(grid, `${iso}|${rk}`)) {
+      return grid[`${iso}|${rk}`] ?? '';
+    }
   }
   return '';
 }
