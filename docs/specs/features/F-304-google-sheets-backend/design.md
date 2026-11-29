@@ -18,7 +18,7 @@ SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
 
 ### `NhanSu`
 
-`id`, `name`, `shortName`, `title`, `dutyQuota`, `buBalance`, `phepBalance`, `email`, `loginEmail`, `position`, `accessRole`, `access_week`, `access_month`, `access_leave`, `access_study`, `access_calendar`, `access_dashboard`, `access_staff`, `access_tasks`
+`id`, `name`, `shortName`, `title`, `dutyQuota`, `buBalance`, `phepBalance`, `email`, `loginEmail`, `position`, `deptId`, `deptLabel`, `accessRole`, `studyFrom`, `studyTo`, `showInWeek`, `access_week`, `access_month`, `access_leave`, `access_study`, `access_calendar`, `access_dashboard`, `access_staff`, `access_tasks`, `taskDutiesJson` (JSON ghim ca theo task — StaffManager)
 
 ### `Task`
 

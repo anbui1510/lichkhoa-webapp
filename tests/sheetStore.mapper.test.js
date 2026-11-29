@@ -27,13 +27,45 @@ test('TC-F304-02: NhanSu round-trip', () => {
     position: 'BS',
     accessRole: 'member',
     access: { week: 'edit', month: 'view', leave: 'edit', study: 'view', calendar: 'view', dashboard: 'none', staff: 'none', tasks: 'none' },
+    taskDuties: [{
+      id: 'duty_1',
+      taskId: 'task_tn',
+      days: [0, 2],
+      slots: [{ day: 0, session: 'S' }, { day: 2, session: 'C' }],
+      substituteId: 'doc_2',
+      enabled: true,
+    }],
   }];
   const rows = exportNhanSuRows(staff);
+  assert.ok(rows[0].includes('taskDutiesJson'));
   const back = importNhanSuRows(rows);
   assert.equal(back.length, 1);
   assert.equal(back[0].id, 'doc_1');
   assert.equal(back[0].access.week, 'edit');
   assert.equal(back[0].loginEmail, 'a@b.co');
+  assert.equal(back[0].taskDuties.length, 1);
+  assert.equal(back[0].taskDuties[0].taskId, 'task_tn');
+  assert.equal(back[0].taskDuties[0].substituteId, 'doc_2');
+  assert.deepEqual(back[0].taskDuties[0].slots, [
+    { day: 0, session: 'S' },
+    { day: 2, session: 'C' },
+  ]);
+});
+
+test('TC-F304-44: NhanSu thiếu taskDutiesJson → []', () => {
+  const header = [
+    'id', 'name', 'shortName', 'title', 'dutyQuota', 'buBalance', 'phepBalance',
+    'email', 'loginEmail', 'position', 'deptId', 'deptLabel', 'accessRole',
+    'studyFrom', 'studyTo', 'showInWeek',
+    'access_week', 'access_month', 'access_leave', 'access_study',
+    'access_calendar', 'access_dashboard', 'access_staff', 'access_tasks',
+  ];
+  const back = importNhanSuRows([
+    header,
+    ['doc_x', 'X', 'X', 'BS', 0, 0, 0, 'x@y.z', '', 'BS', '', '', 'member', '', '', 'on', 'edit', 'view', 'edit', 'view', 'view', 'none', 'none', 'none'],
+  ]);
+  assert.equal(back[0].id, 'doc_x');
+  assert.deepEqual(back[0].taskDuties, []);
 });
 
 test('TC-F304-03: Task round-trip', () => {

@@ -76,14 +76,16 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-33 | F5 reset view | `resetActiveSheetView` chuyển tuần như `openWeek` (snapshot cũ → `weeks`, load `weeks[monday]` hoặc lưới trống) |
 | BR-304-42 | Tab Task | Ghi `display`, `warn`, `rotate`, `categoryLabel` (F-218) — thiếu cột cũ: `display=both`, `warn=true`, `rotate=false` |
 | BR-304-43 | `_meta` | Push merge `customCategories` (và key khác trừ `updatedAt`) vào tab `_meta`; không bỏ qua cả tab như trước |
+| BR-304-44 | NhanSu `taskDutiesJson` | Ghim ca theo task trên hồ sơ BS (StaffManager) round-trip; Sheet cũ thiếu cột → `[]` |
 
 ## Test cases
 
 | ID | Mô tả | Kỳ vọng |
 |----|-------|---------|
 | TC-F304-01 | parseSpreadsheetId URL | id hợp lệ |
-| TC-F304-02 | NhanSu round-trip | staff + access khớp |
+| TC-F304-02 | NhanSu round-trip | staff + access + `taskDutiesJson` khớp |
 | TC-F304-03 | Task round-trip | tasks khớp |
+| TC-F304-44 | NhanSu thiếu `taskDutiesJson` | `taskDuties = []` |
 | TC-F304-04 | week_cell round-trip | grid cell khớp |
 | TC-F304-04b | Hai tuần + snapshot stale cùng `startDate` | Active S = live; C trống; tuần trước giữ S/C; không import `weeks[active]` |
 | TC-F304-18 | room_meta round-trip | `roomTable` (tên phòng + BS chính/phụ) khớp trên tab LichTuan |

@@ -1,8 +1,9 @@
 import { NHAN_SU_HEADERS } from './constants.js';
 import { normalizeAccess } from '../access.js';
+import { normalizeDuties } from '../staffDuties.js';
 import { parseShowInWeek } from '../traineePeriod.js';
 import { normalizeSheetDateIso } from '../sheetDate.js';
-import { asArray, objectsToRows, rowsToObjects } from './tableUtils.js';
+import { asArray, objectsToRows, parseJsonCell, rowsToObjects } from './tableUtils.js';
 import { LOGIN_EMAIL_CLEAR, normalizeLoginEmail } from './staffIdentityMerge.js';
 
 function exportShowInWeek(value) {
@@ -37,6 +38,7 @@ export function importNhanSuRows(rows) {
       studyFrom: normalizeSheetDateIso(row.studyFrom),
       studyTo: normalizeSheetDateIso(row.studyTo),
       showInWeek: parseShowInWeek(row.showInWeek === undefined || row.showInWeek === '' ? 'on' : row.showInWeek),
+      taskDuties: normalizeDuties(parseJsonCell(row.taskDutiesJson, [])),
     };
     if (row.deptId) staff.deptId = String(row.deptId).trim();
     if (row.deptLabel) staff.deptLabel = String(row.deptLabel).trim();
@@ -77,6 +79,7 @@ export function exportNhanSuRows(staffList) {
       access_dashboard: access.dashboard ?? '',
       access_staff: access.staff ?? '',
       access_tasks: access.tasks ?? '',
+      taskDutiesJson: JSON.stringify(normalizeDuties(s.taskDuties).filter((row) => row.taskId)),
     };
   });
   return objectsToRows(objects, NHAN_SU_HEADERS);

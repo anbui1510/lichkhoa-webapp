@@ -36,6 +36,8 @@ export const NHAN_SU_HEADERS = [
   'studyFrom', 'studyTo', 'showInWeek',
   'access_week', 'access_month', 'access_leave', 'access_study',
   'access_calendar', 'access_dashboard', 'access_staff', 'access_tasks',
+  // Ghim ca theo task trên hồ sơ BS (StaffManager) — trước thiếu → mất sau F5
+  'taskDutiesJson',
 ];
 
 export const TASK_HEADERS = [
