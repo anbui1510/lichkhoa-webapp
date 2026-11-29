@@ -1,6 +1,6 @@
 # Pilot khoa 2 — Nhiễm (F-305)
 
-Checklist vận hành sau khi API Render đã deploy **CORS đa origin** (`CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev` hoặc origin trong `CLIENT_ORIGINS`). Chi tiết chung: [DEPLOY-MULTI-KHOA.md](./DEPLOY-MULTI-KHOA.md).
+Checklist vận hành (stack Sheet + Pages). Nếu còn API F-303: đảm bảo CORS đa origin (`CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev` hoặc `CLIENT_ORIGINS`). Chi tiết: [DEPLOY-MULTI-KHOA.md](./DEPLOY-MULTI-KHOA.md).
 
 ## URL mục tiêu
 
@@ -15,10 +15,10 @@ Quy ước slug: chữ thường, không dấu, dấu gạch nếu cần (`nhiem
 
 ## Trước khi tạo Pages
 
-1. **Render API** — env production:
+1. **API (chỉ nếu còn F-303)** — env production:
    - `CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev`  
      (hoặc thêm `https://nhiem-lichkhoa-webapp.pages.dev` vào `CLIENT_ORIGINS`)
-   - Redeploy service sau khi đổi env.
+   - Redeploy API sau khi đổi env. Stack Sheet thuần: bỏ qua bước này.
 2. **Google Cloud Console** — OAuth client Web (cùng Client ID app đang dùng):
    - **Authorized JavaScript origins:** thêm `https://nhiem-lichkhoa-webapp.pages.dev`
    - Giữ origin Tim mạch nếu vẫn dùng: `https://lichkhoa-webapp.pages.dev`
@@ -44,7 +44,7 @@ Quy ước slug: chữ thường, không dấu, dấu gạch nếu cần (`nhiem
 |------|-------------|
 | `VITE_DATA_BACKEND` | `sheet` |
 | `VITE_SHEET_BRIDGE_URL` | URL Web App (khoa hoặc chung) |
-| `VITE_API_BASE` | `https://lichkhoa-webapp.onrender.com/api` |
+| `VITE_API_BASE` | URL API (nếu còn F-303); stack Sheet thì để trống |
 | `VITE_TENANT_SLUG` | `nhiem` |
 | `VITE_TENANT_LABEL` | `Khoa Nhiễm` |
 | `VITE_DEFAULT_SPREADSHEET_ID` | ID Sheet Nhiễm |

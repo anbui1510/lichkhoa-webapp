@@ -33,17 +33,18 @@ Frontend (terminal khác):
 
 ```bash
 npm run dev
-# hoặc VITE_API_BASE=https://YOUR-API.onrender.com/api npm run build
+# hoặc VITE_API_BASE=https://YOUR-API.example.com/api npm run build
 ```
 
-## 3. Deploy API (Render / Railway — chọn 1)
+## 3. Deploy API (host Node riêng)
 
-Supabase **không** chạy Express giúp bạn. Host riêng folder `server/`:
+> **Không còn** blueprint Render trong repo (`render.yaml` đã gỡ). Stack khuyến nghị hiện tại: **Cloudflare Pages + Google Sheet** — xem [DEPLOY-GOOGLE-SHEETS.md](./DEPLOY-GOOGLE-SHEETS.md). Phần dưới chỉ khi vẫn dùng F-303 (API + Postgres).
+
+Supabase **không** chạy Express giúp bạn. Host riêng folder `server/` (Railway, Fly.io, VPS, …):
 
 | Host | Gợi ý |
 |------|--------|
-| **Render** | Dùng blueprint `render.yaml` ở root repo, hoặc Web Service root `server`, build `npm install && npx prisma generate`, start `npx prisma db push && npm start` |
-| **Railway** | New service từ repo, root `server`, cùng lệnh build/start như trên |
+| **Railway / Fly / VPS** | Root `server`, build `npm install && npx prisma generate`, start `npx prisma db push && npm start` |
 
 Env bắt buộc trên host API:
 
@@ -52,7 +53,7 @@ Env bắt buộc trên host API:
 - **CORS nhiều khoa (&lt; 20 URL Pages):** `CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev` (khuyến nghị) hoặc `CLIENT_ORIGINS` (danh sách). Legacy: `CLIENT_ORIGIN` một URL.
 - `PORT` (host thường tự set)
 
-Lần đầu sau khi API lên: chạy seed (shell Render/Railway hoặc máy local trỏ cùng `DATABASE_URL`):
+Lần đầu sau khi API lên: chạy seed (shell host hoặc máy local trỏ cùng `DATABASE_URL`):
 
 ```bash
 cd server && npm run db:seed
@@ -63,7 +64,7 @@ cd server && npm run db:seed
 Build static `dist/`, trỏ `VITE_API_BASE` tới API public, ví dụ:
 
 ```bash
-VITE_API_BASE=https://lichkhoa-api.onrender.com/api npm run build
+VITE_API_BASE=https://YOUR-API.example.com/api npm run build
 ```
 
 Cùng URL đó mở trên điện thoại và máy tính → login cùng account → lịch sync (F-303).
@@ -77,5 +78,5 @@ Cùng URL đó mở trên điện thoại và máy tính → login cùng account
 ## Lưu ý free tier
 
 - Supabase free: project pause nếu lâu không dùng — wake lại trên dashboard.
-- Render free: API có thể sleep → request đầu chậm.
 - Chưa login → app vẫn chạy offline bằng `localStorage` (như trước).
+- Nếu dashboard Render còn service `lichkhoa-api` gắn repo: **Suspend/Delete** để hết auto-deploy khi push `main`.

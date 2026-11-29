@@ -16,8 +16,9 @@ function apiDownMessage(status) {
   if (status === 405 || (!isPasswordApiConfigured() && (status === 404 || status === 405))) {
     return (
       'Preview Cloudflare Pages không chạy API Express. ' +
-      'Đặt VITE_API_BASE=https://YOUR-API.onrender.com/api rồi rebuild, ' +
+      'Đặt VITE_API_BASE=https://YOUR-API.example.com/api rồi rebuild, ' +
       'hoặc chạy local: npm run api:setup && npm run dev:api. ' +
+      'Stack Sheet/Google thường không cần API này. ' +
       'Tài khoản seed admin@lichkhoa.local / admin123 chỉ dùng khi API đã seed.'
     );
   }
