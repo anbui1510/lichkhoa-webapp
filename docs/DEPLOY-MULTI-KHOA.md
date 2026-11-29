@@ -67,7 +67,7 @@ Hostname slug (vd. `timmach.benhvien.vn`) khớp entry `slug`.
 ## Free tier
 
 - Nhiều project Pages: theo dõi quota **builds/tháng**.
-- Một Render API + một Supabase dùng chung nhiều URL Pages (CORS + Google OAuth origins — xem checklist dưới).
+- (Tuỳ chọn F-303) Một API + một Supabase dùng chung nhiều URL Pages (CORS + Google OAuth origins — xem checklist dưới).
 
 ---
 
@@ -80,8 +80,8 @@ Hostname slug (vd. `timmach.benhvien.vn`) khớp entry `slug`.
 | Việc | Chi tiết |
 |------|----------|
 | Git / Cloudflare | Repo `main`; **không** tạo branch theo khoa |
-| Render + Supabase | `VITE_API_BASE` = `https://lichkhoa-webapp.onrender.com/api` (hoặc URL API thực tế) |
-| CORS API | Set `CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev` trên Render (xem [DEPLOY-SUPABASE.md](./DEPLOY-SUPABASE.md)). Tuỳ chọn `CLIENT_ORIGINS` cho origin lẻ (vd. custom domain). Redeploy API. |
+| API + Supabase (F-303, tùy chọn) | `VITE_API_BASE` = URL API public của bạn (không còn blueprint Render trong repo) |
+| CORS API | Set `CLIENT_ORIGIN_SUFFIX=-lichkhoa-webapp.pages.dev` trên host API (xem [DEPLOY-SUPABASE.md](./DEPLOY-SUPABASE.md)). Tuỳ chọn `CLIENT_ORIGINS` cho origin lẻ (vd. custom domain). Redeploy API. |
 | Google OAuth (Web) | **Một** Client ID; thêm dần **Authorized JavaScript origins** (đủ cho &lt; 20 URL `https://{slug}-lichkhoa-webapp.pages.dev` + URL Tim cũ nếu giữ) |
 | Apps Script bridge | **Có thể một Web App URL chung** nếu cùng tài khoản deploy và script truy cập được mọi Sheet khoa; mỗi khoa vẫn **một file Sheet** + (khuyến nghị) copy `Code.gs` trong file đó |
 
@@ -100,7 +100,7 @@ Hostname slug (vd. `timmach.benhvien.vn`) khớp entry `slug`.
 | Dịch vụ | Ghi chú |
 |---------|---------|
 | **Cloudflare Pages** | ~20 project → mỗi push `main` có thể trigger ~20 build; theo dõi **builds/tháng** trên một tài khoản |
-| **Render free** | API sleep — cold start; một service cho mọi khoa |
+| **API free tier** | Có thể sleep / cold start nếu còn dùng F-303 |
 | **Apps Script** | Quota theo tài khoản deploy; &lt; 20 khoa pilot thường ổn nếu không poll cực dày |
 
 ### Quy ước URL / slug
