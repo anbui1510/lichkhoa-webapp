@@ -32,10 +32,10 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 |----|-----------|------------------|
 | BR-211-01 | Setup | Cột = BS tuần; hàng 1 shortName; hàng 2–3 tên phòng; lưu `roomTable` SoT |
 | BR-211-02 | Phòng có tên, thiếu chính | Cảnh báo rõ |
-| BR-211-03 | Auto; chính miss session (khóa BP / nghỉ) | Thử **Hỗ trợ** theo phòng; hỗ trợ nhận buổi còn trống |
-| BR-211-03b | Hàng **Chính** | BS ưu tiên xếp phòng trong ô (vd. Trang→cc, Thịnh→b6) |
-| BR-211-03c | Hàng **Hỗ trợ** | BS nhận phòng đó **chỉ khi** BS Chính của phòng bị chặn BP (SN/RO/PKTC…) |
-| BR-211-04 | Hết chính + hỗ trợ | Trống + `roomWarnings` / live alert `Thiếu BP …` (vd. cc); cảnh báo theo **từng buổi** còn thiếu (không nuốt khi chỉ xếp được 1 buổi); hiện trên **cả Sáng và Chiều** khi cả hai buổi thiếu (không bị Thiếu T1/HV che) |
+| BR-211-03 | Auto; chính và hỗ trợ free | **Cả hai** nhận BP buổi đó (đổ độc lập) |
+| BR-211-03b | Hàng **Chính** | BS nhận phòng trong ô khi free (vd. Trang→cc, Thịnh→b6) |
+| BR-211-03c | Hàng **Hỗ trợ** | BS nhận phòng khi **hỗ trợ** free — **không** phụ thuộc chính có khóa task BP hay không; cảnh báo thiếu BP vẫn theo BS chính khoa (BR-211-20) |
+| BR-211-04 | Không có BS chính khoa free | `roomWarnings` / live alert `Thiếu BP …` dù hỗ trợ đã đổ; cảnh báo theo **từng buổi**; hiện **Sáng và Chiều** khi cả hai thiếu |
 | BR-211-04b | Lưới tuần sửa tay (không auto) | `liveRoomShortageMessages` vẫn hiện Thiếu BP khi chính+hỗ trợ bị khóa BP |
 | BR-211-04c | Token ô «TT chính» / task code `TT` | Khớp task khóa BP (không chỉ so mã tuyệt đối) |
 | BR-211-04d | TT chính `display=lower` trên lịch tháng | Tên BS trên hàng tháng vẫn khóa BP (không đổ phòng cho hỗ trợ đó) |
@@ -53,6 +53,7 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | TC-F211-01 | Migrate legacy | 1 phòng, chính + phụ |
 | TC-F211-02 | Thiếu chính | Warning |
 | TC-F211-03 | Chính nghỉ, phụ free | Phụ nhận P1 cả S+C |
+| TC-F211-03b | Chính free + hỗ trợ free | Cả hai nhận cùng phòng (S) |
 | TC-F211-04 | False warning filter | Drop no-owner khi đã đặt |
 | TC-F211-09 | `isDoctorAssignmentLabel` | Nhận BS / BS chính / Phụ trách; không nhận Tên bệnh phòng |
 | TC-F211-10 | `applyWeekStaffToDoctorRow` | Hàng đầu = shortName; labels `['BS','Chính','Hỗ trợ']` |
@@ -60,6 +61,7 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | TC-F211-11 | Sync staff | Không xóa nhãn Chính/Hỗ trợ |
 | TC-F211-12 | roomDutiesOf doctor-first | cc: primary=TRANG, deputies=[THỊNH] |
 | TC-F211-13 | Trang có PKTC khóa BP | Thịnh nhận cc (hỗ trợ) |
+| TC-F211-13b | Trang free + Thịnh hỗ trợ free | Cả TRANG và THỊNH có cc |
 | TC-F211-14 | Trang SAPK + Thịnh TT chính (khóa BP) T3 | `roomWarnings` có Bệnh phòng cc / không xếp |
 | TC-F211-15 | shortMissingLabel `(Sáng, Chiều)` | `Thiếu BP cc` |
 | TC-F211-16 | live shortage trên grid tay | Alert row có `Thiếu BP cc` |

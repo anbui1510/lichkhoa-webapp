@@ -78,6 +78,80 @@ test('TC-F211-13: Trang bị khóa BP → Thịnh nhận cc (hỗ trợ)', () =>
   assert.ok(!(roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)));
 });
 
+test('TC-F211-13b: Chính free + hỗ trợ free → cả hai nhận cc', () => {
+  const staffList = [
+    { id: 'd1', shortName: 'TRANG', title: 'BS CK1', position: 'BS Cột 2' },
+    { id: 'd2', shortName: 'THỊNH', title: 'BS CK1', position: 'BS Cột 2' },
+  ];
+  const taskList = [
+    {
+      id: 'bp',
+      code: 'BP',
+      name: 'Bệnh phòng',
+      category: 'KHAC',
+      locks: [],
+      fixedDays: [0],
+      fixedSlots: [{ day: 0, session: 'S' }],
+      warn: true,
+    },
+  ];
+  const roomTable = {
+    labels: ['BS', 'Chính', 'Hỗ trợ'],
+    matrix: [
+      ['THỊNH', 'TRANG'],
+      ['b6', 'cc'],
+      ['cc', ''],
+    ],
+  };
+  const { grid, roomWarnings } = generateWeeklySchedule({
+    startDate: '2026-11-30',
+    staffList,
+    taskList,
+    roomTable,
+    monthRoles: [],
+    monthGrid: {},
+  });
+  assert.match(String(grid.TRANG?.[0]?.S || ''), /\bcc\b/i);
+  assert.match(String(grid.THỊNH?.[0]?.S || ''), /\bcc\b/i);
+  assert.ok(!(roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)));
+});
+
+test('TC-F211-03b: hỗ trợ vẫn đổ khi chính free; cảnh báo chỉ khi thiếu chính khoa', () => {
+  const core = { id: 'c1', shortName: 'TRANG', title: 'BS CK1', position: 'BS Cột 2' };
+  const support = { id: 's1', shortName: 'AN', title: 'Hỗ trợ', position: 'Hỗ trợ' };
+  const taskList = [
+    {
+      id: 'bp',
+      code: 'BP',
+      name: 'Bệnh phòng',
+      category: 'PHONG_KHAM',
+      locks: [],
+      fixedDays: [0],
+      fixedSlots: [{ day: 0, session: 'S' }],
+      warn: true,
+    },
+  ];
+  const roomTable = {
+    labels: ['BS', 'Chính', 'Hỗ trợ'],
+    matrix: [
+      ['TRANG', 'AN'],
+      ['cc', ''],
+      ['', 'cc'],
+    ],
+  };
+  const { grid, roomWarnings } = generateWeeklySchedule({
+    startDate: '2026-11-30',
+    staffList: [core, support],
+    taskList,
+    roomTable,
+    monthRoles: [],
+    monthGrid: {},
+  });
+  assert.match(String(grid.TRANG?.[0]?.S || ''), /\bcc\b/i);
+  assert.match(String(grid.AN?.[0]?.S || ''), /\bcc\b/i);
+  assert.ok(!(roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)));
+});
+
 test('TC-F201-CATH-09: TT chính display both → đổ lên hàng BS', () => {
   const role = { key: 'tt_chinh', label: 'TT chính', taskId: 't_tt' };
   const tasks = [{ id: 't_tt', code: 'TT chính', category: 'THU_THUAT', scope: 'month', display: 'both' }];

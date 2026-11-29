@@ -659,26 +659,20 @@ export function generateWeeklySchedule({
       return !namedOnLockingRole(person, day, session);
     };
 
-    const canCoverDay = (person, day, useSessions) => (
-      useSessions.every(session => personFree(person, day, session))
-    );
-
-    const assignDay = (person, day, useSessions, room) => {
-      useSessions.forEach((session) => {
-        put(person, day, session, room);
-      });
-    };
-
     const duties = roomDutiesOf(roomTable);
     duties.forEach(({ room, primary, deputies }) => {
       if (!room) return;
       const primaryPeople = matchStaff(primary, staffList);
+      const deputyPeople = (deputies || [])
+        .flatMap((name) => matchStaff(name, staffList))
+        .filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
       const ordered = [
         ...primaryPeople,
-        ...(deputies || []).flatMap(name => matchStaff(name, staffList))
-      ].filter((person, index, list) => list.findIndex(item => item.id === person.id) === index);
+        ...deputyPeople,
+      ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
       // F-211 BR-211-20: HV/Hỗ trợ vẫn nhận đổ BP nhưng không đủ để hết cảnh báo thiếu BS chính khoa.
       const coreOrdered = ordered.filter((person) => isCoreWardDoctor(person));
+      const warnPool = coreOrdered.length ? coreOrdered : ordered;
 
       if (!primary || !primaryPeople.length) {
         reportRoom(`Bệnh phòng ${room}: chưa có BS chính.`);
@@ -686,43 +680,24 @@ export function generateWeeklySchedule({
       if (!ordered.length) return;
 
       slotsByDay.forEach((useSessions, day) => {
-        const winner = ordered.find(person => canCoverDay(person, day, useSessions));
-        if (winner) {
-          // Vẫn đổ phòng (kể cả HV trên hàng Chính) — cảnh báo riêng nếu thiếu BS chính khoa.
-          assignDay(winner, day, useSessions, room);
-          const coreOk = coreOrdered.some((person) => canCoverDay(person, day, useSessions));
-          if (!coreOk) {
-            const tried = (coreOrdered.length ? coreOrdered : ordered).map((p) => p.shortName).join(', ');
-            reportRoom(
-              `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-              + ` (${useSessions.map((id) => SESSION_LABEL[id] || id).join(', ')})`
-              + (tried ? ` — đã thử ${tried}` : '')
-              + '. Cần bổ sung.'
-            );
-          }
-          return;
-        }
-        // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống; buổi không xếp được → cảnh báo.
-        const missed = [];
-        const coreMissed = [];
+        // BR-211-03c: Chính và Hỗ trợ đổ độc lập — khóa task của chính không chặn đổ hỗ trợ.
         useSessions.forEach((session) => {
-          const freePerson = ordered.find(person => personFree(person, day, session));
-          if (!freePerson) {
-            missed.push(session);
-            coreMissed.push(session);
-            return;
-          }
-          put(freePerson, day, session, room);
-          if (!coreOrdered.some((person) => personFree(person, day, session))) {
-            coreMissed.push(session);
-          }
+          ordered.forEach((person) => {
+            if (personFree(person, day, session)) put(person, day, session, room);
+          });
         });
-        const warnSessions = missed.length ? missed : coreMissed;
-        if (!warnSessions.length) return;
-        const tried = (coreOrdered.length ? coreOrdered : ordered).map(person => person.shortName).join(', ');
+        // Thiếu BP: không có BS chính khoa free; chỉ HV/Hỗ trợ trên duty → luôn thiếu (BR-211-20).
+        const coreMissed = useSessions.filter((session) => {
+          if (coreOrdered.length) {
+            return !coreOrdered.some((person) => personFree(person, day, session));
+          }
+          return true;
+        });
+        if (!coreMissed.length) return;
+        const tried = warnPool.map((person) => person.shortName).join(', ');
         reportRoom(
           `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-          + ` (${warnSessions.map(id => SESSION_LABEL[id] || id).join(', ')})`
+          + ` (${coreMissed.map((id) => SESSION_LABEL[id] || id).join(', ')})`
           + (tried ? ` — đã thử ${tried}` : '')
           + '. Cần bổ sung.'
         );

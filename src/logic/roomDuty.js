@@ -272,7 +272,7 @@ function splitRoomTokens(cell) {
 /**
  * Đọc bảng doctor-first theo quy tắc Chính / Hỗ trợ:
  * - Hàng Chính: BS là primary của từng phòng trong ô
- * - Hàng Hỗ trợ: BS là deputy — chỉ nhận phòng khi primary bị khóa BP
+ * - Hàng Hỗ trợ: BS là deputy — placeWards đổ BP độc lập (không chờ primary khóa)
  * @returns {{ room: string, primary: string, deputies: string[], col: number }[]}
  */
 export function roomDutiesOf(roomTable) {
