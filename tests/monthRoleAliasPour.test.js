@@ -63,3 +63,20 @@ test('TC-F201-CATH-14: TT hàng dưới đọc tháng qua alias / monthKey', () 
   assert.equal(rows[0][3], 'THỊNH');
   assert.equal(rows[0][4], 'ÂN');
 });
+
+test('TC-F201-CATH-15: cath role_task_tt + label TT vẫn đọc tt_chinh', () => {
+  const roles = resolveCathRoles(
+    [{ key: 'role_task_tt', label: 'TT', source: 'month', monthKey: 'role_task_tt', explicit: true }],
+    [{ key: 'tt_chinh', label: 'TT chính' }],
+  );
+  assert.equal(roles[0].monthKey, 'tt_chinh');
+  const rows = buildCathDisplayRows({
+    roles,
+    days: [{ iso: '2026-11-24' }],
+    sessions: ['S'],
+    monthGrid: { '2026-11-24|tt_chinh|S': 'THỊNH' },
+    cathGrid: {},
+    monthRoles: [{ key: 'tt_chinh', label: 'TT chính' }],
+  });
+  assert.equal(rows[0][3], 'THỊNH');
+});

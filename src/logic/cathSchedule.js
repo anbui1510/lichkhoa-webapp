@@ -90,15 +90,29 @@ export function normalizePersistedCathRoles(saved, cathGrid) {
 }
 
 function linkMonthRole(entry, monthRoles) {
-  const monthKey = String(entry.monthKey || entry.key || '').trim();
-  const monthRole = asArray(monthRoles).find((role) => role.key === monthKey)
-    || asArray(monthRoles).find((role) => fold(role.label) === fold(entry.label));
+  const rawKey = String(entry.monthKey || entry.key || '').trim();
+  const monthRole = asArray(monthRoles).find((role) => role.key === rawKey)
+    || asArray(monthRoles).find((role) => fold(role.label) === fold(entry.label))
+    || asArray(monthRoles).find((role) => (
+      isCathOnlyRoleLabelOrKey(role.label)
+      && isCathOnlyRoleLabelOrKey(entry.label)
+      && cathOnlySignature(role.label) === cathOnlySignature(entry.label)
+    ));
+  // role_<id> / «TT» → khóa preset lịch tháng (tt_chinh…)
+  const repaired = !monthRole ? cathMonthKeyForRole({
+    key: entry.key,
+    monthKey: rawKey,
+    label: entry.label,
+  }, monthRoles) : '';
+  const monthKey = monthRole?.key || (
+    repaired && repaired !== rawKey ? repaired : (rawKey || entry.key)
+  );
   const taskId = entry.taskId || monthRole?.taskId || null;
   const label = String(entry.label || monthRole?.label || monthKey || 'Task').trim() || 'Task';
   return {
     key: entry.key || monthKey,
     source: 'month',
-    monthKey: monthKey || entry.key,
+    monthKey,
     label,
     taskId,
   };
@@ -156,8 +170,29 @@ export function cathMonthKeyForRole(role, monthRoles = []) {
   const list = asArray(monthRoles);
   if (list.some((item) => item.key === monthKey)) return monthKey;
   const label = fold(role?.label);
-  const byLabel = list.find((item) => fold(item.label) === label);
-  return byLabel?.key || monthKey;
+  const byLabel = list.find((item) => fold(item.label) === label)
+    || list.find((item) => (
+      isCathOnlyRoleLabelOrKey(item.label)
+      && isCathOnlyRoleLabelOrKey(role?.label)
+      && cathOnlySignature(item.label) === cathOnlySignature(role?.label)
+    ));
+  if (byLabel?.key) return byLabel.key;
+  // Hàng cath gắn task «TT» (key role_*) → đọc ô tháng tt_chinh / tt_phu / ttcc
+  const sig = cathOnlySignature(role?.label || monthKey);
+  if (sig === 'tt' || sig === 'ttchinh' || monthKey.startsWith('role_')) {
+    const ttChinh = list.find((item) => cathOnlySignature(item.label) === 'ttchinh' || item.key === 'tt_chinh');
+    if (ttChinh?.key) return ttChinh.key;
+    if (sig === 'tt' || sig === 'ttchinh') return 'tt_chinh';
+  }
+  if (sig === 'ttphu') {
+    const ttPhu = list.find((item) => item.key === 'tt_phu' || cathOnlySignature(item.label) === 'ttphu');
+    return ttPhu?.key || 'tt_phu';
+  }
+  if (sig.startsWith('ttcc')) {
+    const ttcc = list.find((item) => String(item.key || '').startsWith('ttcc') || cathOnlySignature(item.label).startsWith('ttcc'));
+    return ttcc?.key || (sig.includes('chinh') ? 'ttcc_chinh' : 'ttcc');
+  }
+  return monthKey;
 }
 
 /** Đọc ô tháng cho hàng cath — thử alias key (ttcc ↔ ttcc_chinh, …). */

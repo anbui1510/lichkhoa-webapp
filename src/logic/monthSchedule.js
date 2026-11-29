@@ -77,6 +77,8 @@ const MONTH_ROLE_KEY_ALIASES = {
   truc_chinh: ['tc'],
   cot1: ['c1'],
   c1: ['cot1'],
+  tt: ['tt_chinh'],
+  tt_chinh: ['tt'],
   ttcc: ['ttcc_chinh', 'ttcc_phu'],
   ttcc_chinh: ['ttcc'],
   ttcc_phu: ['ttcc'],

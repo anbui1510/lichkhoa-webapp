@@ -13,4 +13,10 @@ describe('monthRoleFromTask', () => {
     const role = monthRoleFromTask({ id: 't2', code: 'RO', name: 'RO' });
     assert.equal(role.key, 'ro');
   });
+
+  it('maps TT / TT chính → tt_chinh (không role_<id>)', () => {
+    assert.equal(monthRoleFromTask({ id: 't_tt', code: 'TT', name: 'Thủ thuật' }).key, 'tt_chinh');
+    assert.equal(monthRoleFromTask({ id: 't_tt2', code: 'TT chính', name: 'TT chính' }).key, 'tt_chinh');
+    assert.equal(monthRoleFromTask({ id: 't_ttp', code: 'TT phụ', name: 'TT phụ' }).key, 'tt_phu');
+  });
 });

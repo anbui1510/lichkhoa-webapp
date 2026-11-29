@@ -54,15 +54,56 @@ const TASK_CODE_MONTH_KEY = {
   sn: 'sn',
   ro: 'ro',
   sa: 'sa',
+  tt: 'tt_chinh',
+  tt_chinh: 'tt_chinh',
+  tt_phu: 'tt_phu',
+  ttcc: 'ttcc',
+  ttcc_chinh: 'ttcc_chinh',
+  ttcc_phu: 'ttcc',
 };
+
+function foldMonthLabel(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function monthPresetForTask(task) {
+  const codeRaw = String(task?.code || '').trim();
+  const nameRaw = String(task?.name || '').trim();
+  const code = codeRaw.toLowerCase();
+  const codeFold = foldMonthLabel(codeRaw);
+  const nameFold = foldMonthLabel(nameRaw);
+  const fromCode = TASK_CODE_MONTH_KEY[code] || TASK_CODE_MONTH_KEY[codeFold.replace(/\s+/g, '_')];
+  let preset = MONTH_ROLES.find((item) => item.key === fromCode)
+    || MONTH_ROLES.find((item) => item.key === code)
+    || MONTH_ROLES.find((item) => foldMonthLabel(item.label) === codeFold)
+    || MONTH_ROLES.find((item) => foldMonthLabel(item.label) === nameFold);
+  if (preset) return preset;
+  // «TT» / «TT chính» / «TT phụ» / TTCC…
+  if (codeFold === 'tt' || nameFold === 'tt' || nameFold.includes('tt chinh')) {
+    return MONTH_ROLES.find((item) => item.key === 'tt_chinh') || null;
+  }
+  if (nameFold.includes('tt phu') || codeFold.includes('tt_phu') || codeFold === 'tt phu') {
+    return MONTH_ROLES.find((item) => item.key === 'tt_phu') || null;
+  }
+  if (codeFold.startsWith('ttcc') || nameFold.startsWith('ttcc')) {
+    if (nameFold.includes('chinh') || codeFold.includes('chinh')) {
+      return MONTH_ROLES.find((item) => item.key === 'ttcc_chinh')
+        || MONTH_ROLES.find((item) => item.key === 'ttcc')
+        || null;
+    }
+    return MONTH_ROLES.find((item) => item.key === 'ttcc') || null;
+  }
+  return null;
+}
 
 /** Khóa dòng lịch tháng ổn định khi gắn từ task khoa (pour tuần đọc đúng role). */
 export function monthRoleFromTask(task) {
   if (!task?.code) return null;
-  const code = String(task.code).trim().toLowerCase();
-  const fromCode = TASK_CODE_MONTH_KEY[code];
-  const preset = MONTH_ROLES.find((item) => item.key === fromCode)
-    || MONTH_ROLES.find((item) => item.key === code);
+  const preset = monthPresetForTask(task);
   const dutyKey = String(task.dutyRole || '').trim();
   const fromDuty = MONTH_ROLES.some((item) => item.key === dutyKey) ? dutyKey : null;
   const key = preset?.key || fromDuty || `role_${task.id}`;
