@@ -246,6 +246,7 @@ export function MonthSheet({
   columnTitles,
   daySessions,
   monthMerges,
+  monthColWidths,
   cellStyles,
   bridge,
   formatCtl,
@@ -261,6 +262,7 @@ export function MonthSheet({
   onRenameColumn,
   onUpdateCustomCell,
   onMerges,
+  onColWidths,
   taskList,
   freezeRows = 0,
   freezeCols = null,
@@ -305,7 +307,7 @@ export function MonthSheet({
   const rolesRef = useRef([]);
   const taskListRef = useRef(taskList || []);
   const columnsRef = useRef([]);
-  const widthByKeyRef = useRef({});
+  const widthByKeyRef = useRef({ ...(monthColWidths || {}) });
   const viewRef = useRef({ top: 0, left: 0, row: null, col: null, nav: null });
   const renderedMonthKeyRef = useRef(monthKey);
   const onInsertColumnRef = useRef(onInsertColumn);
@@ -313,6 +315,7 @@ export function MonthSheet({
   const onRenameColumnRef = useRef(onRenameColumn);
   const onCustomRef = useRef(onUpdateCustomCell);
   const onMergesRef = useRef(onMerges);
+  const onColWidthsRef = useRef(onColWidths);
   const mergesRef = useRef(monthMerges || []);
   const structuralRef = useRef([]);
   const freezeRef = useRef({ rows: 0, cols: null });
@@ -347,6 +350,15 @@ export function MonthSheet({
   const taskCol = columns.findIndex(column => column.kind === 'task');
   metaRef.current = model.meta;
   stylesRef.current = cellStyles || {};
+  onColWidthsRef.current = onColWidths;
+  if (monthColWidths && typeof monthColWidths === 'object') {
+    Object.entries(monthColWidths).forEach(([key, width]) => {
+      const n = Number(width);
+      if (Number.isFinite(n) && n > 0 && !widthByKeyRef.current[key]) {
+        widthByKeyRef.current[key] = n;
+      }
+    });
+  }
   const rowData = useMemo(() => model.rows.map((row, index) => {
     const info = model.meta[index];
     if (info?.type !== 'role' || taskCol < 0) return row;
@@ -700,6 +712,7 @@ export function MonthSheet({
       afterColumnResize(_size, column) {
         const spec = columnAt(column);
         if (spec) widthByKeyRef.current[spec.key] = this.getColWidth(column);
+        onColWidthsRef.current?.({ ...widthByKeyRef.current });
       },
       rowHeights: meta.map((item) => (
         item.type === 'weekhead' ? MONTH_WEEKHEAD_ROW_PX : 28

@@ -68,6 +68,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-26 | Sửa Quản lý Task | `markTaskEdit` + `mergeTasksOnPull`; quiet/pending như BR-304-23/24 |
 | BR-304-28 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` (`weekGridAt`) — quiet pull + pending push như staff/task |
 | BR-304-27 | LichTuan | Persist `cath_meta` (cathRoles + cathGrid) giống `room_meta` |
+| BR-304-45 | LichTuan | Persist `layout_meta` (weekColWidths / weekRowHeights / weekMerges / cellStyles / monthColWidths) — F-219 |
 | BR-304-28 | LichNghi/LichHoc export | Backfill `shortName` từ `staffId`; import merge giữ tên local khi Sheet trống cột tên |
 | BR-304-29 | Pull (kể cả force) | Vẫn merge staff/tasks/leave/monthLayout khi mark còn TTL |
 | BR-304-30 | Import `week_cell` | Chỉ đổ vào `sh.grid` khi `weekStart` = `startDate` đang mở; tuần khác → `weeks[weekStart]`; export **không** gửi lại `weeks[startDate]` |
@@ -89,6 +90,8 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-04 | week_cell round-trip | grid cell khớp |
 | TC-F304-04b | Hai tuần + snapshot stale cùng `startDate` | Active S = live; C trống; tuần trước giữ S/C; không import `weeks[active]` |
 | TC-F304-18 | room_meta round-trip | `roomTable` (tên phòng + BS chính/phụ) khớp trên tab LichTuan |
+| TC-F219-01 | layout_meta round-trip | weekColWidths + cellStyles + weekMerges khớp |
+| TC-F219-02 | layout_meta monthColWidths | map cột tháng khớp |
 | TC-F304-05 | setSpreadsheetConnection URL/ID | `getSpreadsheetId()` khớp |
 | TC-F304-07 | exportStoreToTabs staff rỗng + admin row bootstrap | NhanSu có header + admin `loginEmail` |
 | TC-F304-08 | push sau bootstrap (mapper) | Task tab round-trip |

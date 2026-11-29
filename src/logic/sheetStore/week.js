@@ -25,6 +25,46 @@ function cathPayload(sheet) {
   };
 }
 
+/** F-219 — độ rộng cột / format / merge tuần (+ monthColWidths) lên LichTuan. */
+export function layoutPayload(sheet) {
+  const cellStyles = sheet?.cellStyles && typeof sheet.cellStyles === 'object' ? sheet.cellStyles : null;
+  const weekMerges = asArray(sheet?.weekMerges);
+  const weekColWidths = asArray(sheet?.weekColWidths).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+  const weekRowHeights = asArray(sheet?.weekRowHeights).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+  const monthColWidths = sheet?.monthColWidths && typeof sheet.monthColWidths === 'object'
+    ? sheet.monthColWidths
+    : null;
+  const hasStyles = cellStyles && Object.keys(cellStyles).length > 0;
+  const hasMonthCols = monthColWidths && Object.keys(monthColWidths).length > 0;
+  if (!weekColWidths.length && !weekRowHeights.length && !weekMerges.length && !hasStyles && !hasMonthCols) {
+    return null;
+  }
+  return {
+    weekColWidths: weekColWidths.length ? weekColWidths : undefined,
+    weekRowHeights: weekRowHeights.length ? weekRowHeights : undefined,
+    weekMerges: weekMerges.length ? weekMerges : undefined,
+    cellStyles: hasStyles ? cellStyles : undefined,
+    monthColWidths: hasMonthCols ? monthColWidths : undefined,
+  };
+}
+
+function applyLayoutMeta(sheet, payload) {
+  if (!payload || typeof payload !== 'object') return sheet;
+  const next = { ...sheet };
+  if (Array.isArray(payload.weekColWidths) && payload.weekColWidths.length) {
+    next.weekColWidths = payload.weekColWidths.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+  }
+  if (Array.isArray(payload.weekRowHeights) && payload.weekRowHeights.length) {
+    next.weekRowHeights = payload.weekRowHeights.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+  }
+  if (Array.isArray(payload.weekMerges)) next.weekMerges = payload.weekMerges;
+  if (payload.cellStyles && typeof payload.cellStyles === 'object') next.cellStyles = payload.cellStyles;
+  if (payload.monthColWidths && typeof payload.monthColWidths === 'object') {
+    next.monthColWidths = payload.monthColWidths;
+  }
+  return next;
+}
+
 function ensureDayCell(bucket, staffId, dayIndex) {
   if (!bucket[staffId]) bucket[staffId] = [];
   while (bucket[staffId].length <= dayIndex) {
@@ -42,10 +82,17 @@ export function importWeekRows(rows) {
   const sheetMeta = new Map();
   const roomBySheet = new Map();
   const cathBySheet = new Map();
+  const layoutBySheet = new Map();
   const weekCells = [];
 
   objs.forEach((row) => {
     const type = String(row.recordType || '').trim();
+    if (type === 'layout_meta') {
+      const sheetId = String(row.sheetId || '').trim();
+      const payload = parseJsonCell(row.value, null);
+      if (sheetId && payload && typeof payload === 'object') layoutBySheet.set(sheetId, payload);
+      return;
+    }
     if (type === 'room_meta') {
       const sheetId = String(row.sheetId || '').trim();
       const roomTable = parseJsonCell(row.value, null);
@@ -122,6 +169,8 @@ export function importWeekRows(rows) {
     if (roomTable) next = { ...next, roomTable };
     const cath = cathBySheet.get(sh.id);
     if (cath) next = { ...next, cathRoles: cath.cathRoles, cathGrid: cath.cathGrid };
+    const layout = layoutBySheet.get(sh.id);
+    if (layout) next = applyLayoutMeta(next, layout);
     return next;
   });
   return { sheets, activeSheetId: [...sheetMeta.keys()][0] || '' };
@@ -197,6 +246,20 @@ export function exportWeekRows(deptSheets) {
         dayIndex: '',
         slot: '',
         value: JSON.stringify(cath),
+      });
+    }
+    const layout = layoutPayload(sh);
+    if (layout) {
+      rows.push({
+        recordType: 'layout_meta',
+        sheetId: sh.id,
+        sheetName: '',
+        startDate: '',
+        weekStart: '',
+        staffId: '',
+        dayIndex: '',
+        slot: '',
+        value: JSON.stringify(layout),
       });
     }
   });
