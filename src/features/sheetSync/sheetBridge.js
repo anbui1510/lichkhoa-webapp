@@ -1,4 +1,20 @@
 import { getGoogleIdToken } from './googleIdToken';
+import {
+  BRIDGE_FETCH_MAX_ATTEMPTS,
+  bridgeRetryDelayMs,
+  isBridgeAbortError,
+  isRetryableBridgeNetworkError,
+  sleepMs,
+} from './bridgeRetry';
+
+export {
+  BRIDGE_FETCH_MAX_ATTEMPTS,
+  BRIDGE_FETCH_BASE_DELAY_MS,
+  bridgeRetryDelayMs,
+  isBridgeAbortError,
+  isRetryableBridgeNetworkError,
+  sleepMs,
+} from './bridgeRetry';
 
 const BRIDGE_URL = import.meta.env.VITE_SHEET_BRIDGE_URL || '';
 
@@ -29,7 +45,25 @@ function normalizeBridgeError(message) {
   return msg || 'Lỗi đồng bộ Sheet.';
 }
 
-async function postBridge(body) {
+function networkBridgeError(cause) {
+  const err = new Error(
+    'Tạm không kết nối được Sheet bridge (Apps Script bận hoặc mạng chập chờn). ' +
+      'Đợi vài giây rồi bấm «Đồng bộ từ Sheet» — không cần đổi VITE_SHEET_BRIDGE_URL nếu trước đó vẫn dùng được.'
+  );
+  err.status = 0;
+  err.code = 'BRIDGE_NETWORK';
+  err.cause = cause;
+  return err;
+}
+
+function abortBridgeError() {
+  const err = new Error('Đã hủy kết nối Sheet bridge.');
+  err.name = 'AbortError';
+  err.code = 'BRIDGE_ABORTED';
+  return err;
+}
+
+async function postBridge(body, { signal } = {}) {
   if (!BRIDGE_URL) {
     const err = new Error('Chưa cấu hình VITE_SHEET_BRIDGE_URL.');
     err.status = 503;
@@ -41,21 +75,47 @@ async function postBridge(body) {
     err.status = 401;
     throw err;
   }
-  let response;
-  try {
-    response = await fetch(BRIDGE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...body, idToken }),
-    });
-  } catch (error) {
-    const err = new Error(
-      'Không kết nối được Sheet bridge (mạng hoặc URL sai). Kiểm tra VITE_SHEET_BRIDGE_URL trên Cloudflare và mở lại sau vài giây.'
-    );
-    err.status = 0;
-    err.cause = error;
-    throw err;
+  if (signal?.aborted) throw abortBridgeError();
+
+  let response = null;
+  let lastNetworkError = null;
+
+  for (let attempt = 1; attempt <= BRIDGE_FETCH_MAX_ATTEMPTS; attempt += 1) {
+    if (signal?.aborted) throw abortBridgeError();
+    const token = getGoogleIdToken() || idToken;
+    if (!token) {
+      const err = new Error('Cần đăng nhập Google để đồng bộ Sheet.');
+      err.status = 401;
+      throw err;
+    }
+    try {
+      response = await fetch(BRIDGE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...body, idToken: token }),
+        signal,
+      });
+    } catch (error) {
+      if (isBridgeAbortError(error)) throw abortBridgeError();
+      lastNetworkError = error;
+      if (attempt >= BRIDGE_FETCH_MAX_ATTEMPTS || !isRetryableBridgeNetworkError(error)) {
+        throw networkBridgeError(error);
+      }
+      await sleepMs(bridgeRetryDelayMs(attempt - 1), signal);
+      continue;
+    }
+
+    if ([429, 502, 503].includes(response.status) && attempt < BRIDGE_FETCH_MAX_ATTEMPTS) {
+      await sleepMs(bridgeRetryDelayMs(attempt - 1), signal);
+      continue;
+    }
+    break;
   }
+
+  if (!response) {
+    throw networkBridgeError(lastNetworkError);
+  }
+
   const text = await response.text();
   let data = null;
   try {
@@ -72,24 +132,24 @@ async function postBridge(body) {
 }
 
 export const sheetBridge = {
-  async getProfile(spreadsheetId) {
-    return postBridge({ action: 'getProfile', spreadsheetId });
+  async getProfile(spreadsheetId, opts) {
+    return postBridge({ action: 'getProfile', spreadsheetId }, opts);
   },
-  async pull(spreadsheetId) {
-    return postBridge({ action: 'pull', spreadsheetId });
+  async pull(spreadsheetId, opts) {
+    return postBridge({ action: 'pull', spreadsheetId }, opts);
   },
-  async push(spreadsheetId, tabs) {
-    return postBridge({ action: 'push', spreadsheetId, tabs });
+  async push(spreadsheetId, tabs, opts) {
+    return postBridge({ action: 'push', spreadsheetId, tabs }, opts);
   },
-  async bootstrap(spreadsheetId, tabs) {
-    return postBridge({ action: 'bootstrap', spreadsheetId, tabs });
+  async bootstrap(spreadsheetId, tabs, opts) {
+    return postBridge({ action: 'bootstrap', spreadsheetId, tabs }, opts);
   },
-  async discoverKhoas({ catalogSpreadsheetId, offset = 0, limit = 40 }) {
+  async discoverKhoas({ catalogSpreadsheetId, offset = 0, limit = 40 }, opts) {
     return postBridge({
       action: 'discoverKhoas',
       catalogSpreadsheetId,
       offset,
       limit,
-    });
+    }, opts);
   },
 };

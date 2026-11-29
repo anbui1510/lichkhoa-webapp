@@ -77,6 +77,8 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-42 | Tab Task | Ghi `display`, `warn`, `rotate`, `categoryLabel` (F-218) — thiếu cột cũ: `display=both`, `warn=true`, `rotate=false` |
 | BR-304-43 | `_meta` | Push merge `customCategories` (và key khác trừ `updatedAt`) vào tab `_meta`; không bỏ qua cả tab như trước |
 | BR-304-44 | NhanSu `taskDutiesJson` | Ghim ca theo task trên hồ sơ BS (StaffManager) round-trip; Sheet cũ thiếu cột → `[]` |
+| BR-304-45 | `fetch` bridge lỗi mạng tạm (thoát/đăng nhập liên tục, Apps Script bận) | FE **retry** tối đa 4 lần (backoff); logout **abort** request đang chạy; lỗi cuối thông báo tạm thời — **không** đổ mặc định cho `VITE_SHEET_BRIDGE_URL` nếu trước đó vẫn sync được |
+| BR-304-46 | Pull chồng khi login lại nhanh | Coalesce / chờ pull đang chạy; abort phiên cũ khi `syncAuthReady` tắt |
 
 ## Test cases
 
@@ -120,6 +122,9 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-40 | mergeTasksOnPull khi tasksAt fresh | Giữ encodeDuty/dutyRole local |
 | TC-F304-41 | mergeLeavePreferIdentity | Sheet trống shortName → giữ tên local cùng id |
 | TC-F218-01..06 | Task editor persist (F-218) | `display`/`warn`/`rotate`/`categoryLabel` + `customCategories` |
+| TC-F304-45a | TypeError Failed to fetch | retryable |
+| TC-F304-45b | AbortError | không retry |
+| TC-F304-45c | backoff delay | base × 2^n |
 
 ## Definition of Done
 

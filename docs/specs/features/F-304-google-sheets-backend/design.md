@@ -10,6 +10,11 @@ SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
     F-301 access.js (actor từ NhanSu + email Google)
 ```
 
+### Bridge fetch (BR-304-45/46)
+
+- `bridgeRetry.js` + `sheetBridge.postBridge`: retry mạng / 429|502|503 (backoff), `AbortSignal` khi logout.
+- `useSheetSync`: abort phiên cũ khi `syncAuthReady` tắt; coalesce pull chồng.
+
 ## Tab Sheet (hàng 1 = header)
 
 ### `_meta` (cột A=key, B=value)
