@@ -34,6 +34,11 @@ export function canViewWeekDraft(user, actor) {
   return false;
 }
 
+/** Ai được bấm Public / Unpublish trên toolbar (khớp canViewWeekDraft). */
+export function canManageWeekPublish(user, actor) {
+  return canViewWeekDraft(user, actor);
+}
+
 export function shouldMaskWeekForViewer(sheet, user, actor) {
   if (isWeekPublished(sheet)) return false;
   return !canViewWeekDraft(user, actor);

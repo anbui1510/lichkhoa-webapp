@@ -347,11 +347,11 @@ export function SheetToolbar({
           <button
             type="button"
             className="tb-btn tb-publish"
-            title="Public tuần — User trong khoa được xem"
-            aria-label="Public tuần"
+            title="Publish tuần — User trong khoa được xem lịch"
+            aria-label="Publish tuần"
             onClick={onPublishWeek}
           >
-            Public
+            Publish
           </button>
           <span className="tb-sep" />
         </>
@@ -361,7 +361,7 @@ export function SheetToolbar({
           <button
             type="button"
             className="tb-btn tb-unpublish"
-            title="Unpublish — ẩn tuần với User, sửa lại rồi Public"
+            title="Unpublish — ẩn tuần với User, sửa lại rồi Publish"
             aria-label="Unpublish tuần"
             onClick={onUnpublishWeek}
           >

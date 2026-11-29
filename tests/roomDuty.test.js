@@ -14,6 +14,8 @@ import {
   shouldMaskWeekForViewer,
   withWeekPublishStatus,
   weekPublishStatusOf,
+  canManageWeekPublish,
+  canViewWeekDraft,
   WEEK_STATUS_DRAFT,
   WEEK_STATUS_PUBLISHED
 } from '../src/logic/weekPublish.js';
@@ -153,6 +155,15 @@ describe('F-212 weekPublish', () => {
     sheet = withWeekPublishStatus(sheet, WEEK_STATUS_DRAFT, { by: 'mod@x', action: 'unpublish' });
     assert.equal(sheet.publishStatus, WEEK_STATUS_DRAFT);
     assert.equal(sheet.auditLog.at(-1).action, 'unpublish');
+  });
+
+  it('TC-F212-04 admin actor (local/staff) được Public dù role rỗng', () => {
+    assert.equal(canManageWeekPublish({ role: 'Admin' }, { kind: 'admin' }), true);
+    assert.equal(canManageWeekPublish({ role: 'Mod' }, { kind: 'admin' }), true);
+    assert.equal(canManageWeekPublish({ role: '' }, { kind: 'admin' }), true);
+    assert.equal(canViewWeekDraft({ role: '' }, { kind: 'admin' }), true);
+    assert.equal(canManageWeekPublish({ role: 'User' }, { kind: 'member' }), false);
+    assert.equal(canManageWeekPublish({ role: '' }, { kind: 'guest' }), false);
   });
 });
 
