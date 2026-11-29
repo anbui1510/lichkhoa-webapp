@@ -13,7 +13,7 @@ SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
 ### Bridge fetch (BR-304-45/46/47)
 
 - `bridgeRetry.js` + `bridgeQueue.js` + `sheetBridge`: queue tuần tự, retry mạng / 429|502|503 (backoff dài), `AbortSignal` khi logout.
-- `useSheetSync`: F5 có cache → bỏ `getProfile`; bridge fail → notice + retry nền, không banner đỏ.
+- `useSheetSync`: F5 cache fresh (&lt;15p) → không gọi bridge ngay; sync nền im lặng; chỉ announce khi bấm Đồng bộ.
 
 ## Tab Sheet (hàng 1 = header)
 

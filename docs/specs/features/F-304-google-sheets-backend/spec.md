@@ -79,7 +79,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-44 | NhanSu `taskDutiesJson` | Ghim ca theo task trên hồ sơ BS (StaffManager) round-trip; Sheet cũ thiếu cột → `[]` |
 | BR-304-45 | `fetch` bridge lỗi mạng tạm (thoát/đăng nhập liên tục, Apps Script bận) | FE **retry** tối đa 5 lần (backoff dài, queue tuần tự); logout **abort** request đang chạy; lỗi cuối thông báo tạm thời — **không** đổ mặc định cho `VITE_SHEET_BRIDGE_URL` nếu trước đó vẫn sync được |
 | BR-304-46 | Pull chồng khi login lại nhanh | Coalesce / chờ pull đang chạy; abort phiên cũ khi `syncAuthReady` tắt |
-| BR-304-47 | F5 khi đã có cache local + `_meta.updatedAt` | Bỏ `getProfile`; bridge fail → **giữ cache**, notice xám + tự retry nền (không banner đỏ) |
+| BR-304-47 | F5 khi đã có cache local + `_meta.updatedAt` mới (&lt; 15 phút) | **Không** gọi bridge ngay; sync nền im lặng; fail tự động **không** hiện notice. Chỉ báo khi user bấm «Đồng bộ từ Sheet» |
 
 ## Test cases
 
@@ -127,6 +127,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-45b | AbortError | không retry |
 | TC-F304-45c | backoff delay | base × 2^n |
 | TC-F304-47 | localStoreHasUsableSheetCache | staff/tasks → true |
+| TC-F304-48 | isCloudMetaFresh | trong TTL → true |
 
 ## Definition of Done
 
