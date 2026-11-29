@@ -414,10 +414,12 @@ function personBlockedForWard(grid, person, dayIndex, session, wardTask, taskLis
   return namedOnLockingRole(person, dayIndex, session, wardTask, taskList, extras);
 }
 
-function anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList) {
+/** Phòng đã có trên ô BS khoa (không tính HV/Hỗ trợ — BR-211-20). */
+function coreHasRoom(grid, staffList, dayIndex, session, room, taskList) {
   const needle = fold(room);
   return asArray(staffList).some((person) => (
-    cellTokens(grid, person, dayIndex, session, taskList).some((code) => fold(code) === needle)
+    isCoreWardDoctor(person)
+    && cellTokens(grid, person, dayIndex, session, taskList).some((code) => fold(code) === needle)
   ));
 }
 
@@ -488,16 +490,20 @@ export function liveRoomShortageMessages({
       const day = dayList[dayIndex];
       if (!day) return;
       const missed = useSessions.filter((session) => {
-        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
-        const primaryOk = primaryPeople.some((person) => (
-          hasBpTaskOwners(person, wardTask)
+        // Đã có BS khoa trên lưới → không thiếu (HV có phòng không đủ).
+        if (coreHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
+        const primaryCoreOk = primaryPeople.some((person) => (
+          isCoreWardDoctor(person)
+          && hasBpTaskOwners(person, wardTask)
           && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
-        if (primaryOk) return false;
-        return !supportPeople.some((person) => (
-          hasBpTaskOwners(person, wardTask)
+        if (primaryCoreOk) return false;
+        const supportCoreOk = supportPeople.some((person) => (
+          isCoreWardDoctor(person)
+          && hasBpTaskOwners(person, wardTask)
           && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
+        return !supportCoreOk;
       });
       if (!missed.length) return;
       const key = `${dayIndex}|${missed.join(',')}`;
