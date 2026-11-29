@@ -41,7 +41,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | ID | Điều kiện | Kết quả |
 |----|-----------|---------|
 | BR-304-01 | Email không trong `NhanSu` | 403 |
-| BR-304-02 | Member PUT tab không `canEdit` | Tab đó vào `skipped[]` (không ghi); FE báo lỗi nếu `NhanSu` bị skip khi đang đẩy nhân sự |
+| BR-304-02 | Member PUT tab không `canEdit` | Tab đó vào `skipped[]` (không ghi); FE báo lỗi nếu `NhanSu` hoặc `Task` bị skip khi đang đẩy dữ liệu tương ứng |
 | BR-304-03 | `accessRole` ≠ member | Ghi mọi tab |
 | BR-304-04 | Thiếu tab bắt buộc | 400 + hướng dẫn copy mẫu |
 | BR-304-05 | Backend sheet | Cài đặt (Tài khoản → Tùy chọn) hiển thị sổ đang kết nối |
@@ -75,7 +75,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-32 | pagehide / đổi tab sheet | `flushStore` — localStorage + push Sheet ngay (không chờ debounce 800ms) |
 | BR-304-33 | F5 reset view | `resetActiveSheetView` chuyển tuần như `openWeek` (snapshot cũ → `weeks`, load `weeks[monday]` hoặc lưới trống) |
 | BR-304-42 | Tab Task | Ghi `display`, `warn`, `rotate`, `categoryLabel` (F-218) — thiếu cột cũ: `display=both`, `warn=true`, `rotate=false` |
-| BR-304-43 | `_meta` | `customCategories` JSON — nhóm nghiệp vụ tạo trong Sửa Task |
+| BR-304-43 | `_meta` | Push merge `customCategories` (và key khác trừ `updatedAt`) vào tab `_meta`; không bỏ qua cả tab như trước |
 
 ## Test cases
 

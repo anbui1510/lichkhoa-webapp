@@ -1802,48 +1802,60 @@ export function App() {
   };
 
   // ---------- Task Management Actions ----------
+  /** F-218 — cập nhật dept + flush Sheet ngay (không chờ debounce) để cột display/task mới kịp lên tab Task. */
+  const patchActiveDeptAndFlush = (fn) => {
+    markTaskEdit();
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        departments: prev.departments.map((d) => (d.id === activeDept.id ? fn(d) : d)),
+      };
+      queueMicrotask(() => flushStore(next, { skipCloud: useF210SoT }));
+      return next;
+    });
+  };
+
   const handleAddTask = (newTaskObj) => {
     if (!allow('tasks') && !allow('month')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, tasks: [...d.tasks, newTaskObj] }));
+    patchActiveDeptAndFlush((d) => ({ ...d, tasks: [...d.tasks, newTaskObj] }));
   };
 
   const handleUpdateTask = (updatedTask) => {
     if (!allow('tasks') && !allow('month')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, tasks: d.tasks.map(item => item.id === updatedTask.id ? updatedTask : item) }));
+    patchActiveDeptAndFlush((d) => ({
+      ...d,
+      tasks: d.tasks.map((item) => (item.id === updatedTask.id ? updatedTask : item)),
+    }));
   };
 
   const handleDeleteTask = (taskId) => {
     if (!allow('tasks')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, tasks: d.tasks.filter(t => t.id !== taskId) }));
+    patchActiveDeptAndFlush((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== taskId) }));
   };
 
   const handleReorderTasks = (tasks) => {
     if (!allow('tasks')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, tasks }));
+    patchActiveDeptAndFlush((d) => ({ ...d, tasks }));
   };
 
   const handleLoadTaskTemplate = (templateTasks) => {
     if (!allow('tasks')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, tasks: templateTasks }));
+    patchActiveDeptAndFlush((d) => ({ ...d, tasks: templateTasks }));
   };
 
   const handleAddCategory = (category) => {
     if (!allow('tasks') && !allow('month')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({ ...d, customCategories: [...(d.customCategories || []), category] }));
+    patchActiveDeptAndFlush((d) => ({
+      ...d,
+      customCategories: [...(d.customCategories || []), category],
+    }));
   };
 
   const handleDeleteCategory = (categoryKey) => {
     if (!allow('tasks') && !allow('month')) return;
-    markTaskEdit();
-    updateActiveDept(d => ({
+    patchActiveDeptAndFlush((d) => ({
       ...d,
-      customCategories: (d.customCategories || []).filter(c => c.key !== categoryKey)
+      customCategories: (d.customCategories || []).filter((c) => c.key !== categoryKey),
     }));
   };
 

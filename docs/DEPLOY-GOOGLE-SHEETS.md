@@ -28,6 +28,8 @@ Chỉ khi mỗi khoa tự host bridge riêng (hiếm) mới lặp bước Apps S
 
 Script [`google-apps-script/Code.gs`](../google-apps-script/Code.gs) tự tạo tab thiếu khi gọi lần đầu. **Sau khi cập nhật Code.gs → Deploy → New deployment** (Web app).
 
+F-218: cột Hiển thị trên tab Task tên **`display`** (sau `locksJson`). App ghi cột này khi push Task thành công; nếu Sheet vẫn dừng ở `locksJson` / thiếu task mới → thường do chưa đăng nhập Google (hoặc «xem trước»), `access_tasks` ≠ edit, hoặc bridge Apps Script chưa deploy bản có `applyMetaFromPush_` (ghi `_meta.customCategories`).
+
 ## 2. Apps Script — bridge **một lần** (khuyến nghị)
 
 Dùng **dự án Apps Script độc lập** ([script.google.com](https://script.google.com) → **Dự án mới**), không bắt buộc mở **Extensions → Apps Script** trong từng file Sheet.

@@ -5,6 +5,7 @@ import {
   importTabsToStore,
   storeReadyForSheetPush,
 } from '../../logic/sheetStore';
+import { assertCriticalSheetTabsWritten } from '../../logic/sheetStore/assertCriticalSheetTabs.js';
 import { mergeStoreStaffLoginEmails } from '../../logic/sheetStore/staffIdentityMerge.js';
 import { sheetBridge } from '../sheetSync/sheetBridge';
 import { getSpreadsheetId } from '../sheetSync/sheetStorage';
@@ -88,13 +89,7 @@ export async function pushScheduleStoreIfNotStale(store) {
   if (!res?.updatedAt && res == null) {
     return { outcome: 'skipped_bootstrap' };
   }
-  if (Array.isArray(res?.skipped) && res.skipped.includes('NhanSu') && toPush?.departments?.[0]?.staff?.length) {
-    const err = new Error(
-      'Không ghi được tab NhanSu (thiếu quyền staff trên bridge). Kiểm tra accessRole / access_staff.'
-    );
-    err.status = 403;
-    throw err;
-  }
+  assertCriticalSheetTabsWritten(res, toPush);
   return {
     outcome: 'pushed',
     updatedAt: res?.updatedAt,
