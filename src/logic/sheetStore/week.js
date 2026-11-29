@@ -1,5 +1,9 @@
 import { WEEK_HEADERS } from './constants.js';
 import { normalizeWeekStartIso } from '../weekStartNormalize.js';
+import {
+  normalizeWeekPublishStatus,
+  WEEK_STATUS_PUBLISHED,
+} from '../weekPublish.js';
 import { asArray, asGridDayRows, objectsToRows, parseJsonCell, rowsToObjects } from './tableUtils.js';
 
 function roomTablePayload(roomTable) {
@@ -25,6 +29,46 @@ function cathPayload(sheet) {
   };
 }
 
+/** F-212 — publishStatus / audit lên LichTuan (SoT đa máy). */
+function publishPayload(sheet) {
+  const weekPublish = {};
+  Object.entries(sheet?.weeks || {}).forEach(([weekStart, saved]) => {
+    const key = normalizeWeekStartIso(weekStart);
+    if (!key || !saved?.publishStatus) return;
+    weekPublish[key] = normalizeWeekPublishStatus(saved.publishStatus);
+  });
+  const auditLog = Array.isArray(sheet?.auditLog) ? sheet.auditLog.slice(-40) : [];
+  return {
+    publishStatus: normalizeWeekPublishStatus(sheet?.publishStatus || WEEK_STATUS_PUBLISHED),
+    weekPublish,
+    auditLog,
+  };
+}
+
+function applyPublishPayload(sheet, payload) {
+  if (!payload || typeof payload !== 'object') return sheet;
+  let next = { ...sheet };
+  if (payload.publishStatus) {
+    next.publishStatus = normalizeWeekPublishStatus(payload.publishStatus);
+  }
+  if (payload.weekPublish && typeof payload.weekPublish === 'object') {
+    const weeks = { ...(next.weeks || {}) };
+    Object.entries(payload.weekPublish).forEach(([weekStart, status]) => {
+      const key = normalizeWeekStartIso(weekStart);
+      if (!key || !status) return;
+      weeks[key] = {
+        ...(weeks[key] || {}),
+        publishStatus: normalizeWeekPublishStatus(status),
+      };
+    });
+    next.weeks = weeks;
+  }
+  if (Array.isArray(payload.auditLog) && payload.auditLog.length) {
+    next.auditLog = payload.auditLog.slice(-40);
+  }
+  return next;
+}
+
 function ensureDayCell(bucket, staffId, dayIndex) {
   if (!bucket[staffId]) bucket[staffId] = [];
   while (bucket[staffId].length <= dayIndex) {
@@ -42,6 +86,7 @@ export function importWeekRows(rows) {
   const sheetMeta = new Map();
   const roomBySheet = new Map();
   const cathBySheet = new Map();
+  const publishBySheet = new Map();
   const weekCells = [];
 
   objs.forEach((row) => {
@@ -62,6 +107,14 @@ export function importWeekRows(rows) {
           cathRoles: asArray(payload.cathRoles),
           cathGrid: payload.cathGrid && typeof payload.cathGrid === 'object' ? payload.cathGrid : {},
         });
+      }
+      return;
+    }
+    if (type === 'publish_meta') {
+      const sheetId = String(row.sheetId || '').trim();
+      const payload = parseJsonCell(row.value, null);
+      if (sheetId && payload && typeof payload === 'object') {
+        publishBySheet.set(sheetId, payload);
       }
       return;
     }
@@ -122,6 +175,8 @@ export function importWeekRows(rows) {
     if (roomTable) next = { ...next, roomTable };
     const cath = cathBySheet.get(sh.id);
     if (cath) next = { ...next, cathRoles: cath.cathRoles, cathGrid: cath.cathGrid };
+    const publish = publishBySheet.get(sh.id);
+    if (publish) next = applyPublishPayload(next, publish);
     return next;
   });
   return { sheets, activeSheetId: [...sheetMeta.keys()][0] || '' };
@@ -199,6 +254,17 @@ export function exportWeekRows(deptSheets) {
         value: JSON.stringify(cath),
       });
     }
+    rows.push({
+      recordType: 'publish_meta',
+      sheetId: sh.id,
+      sheetName: '',
+      startDate: '',
+      weekStart: '',
+      staffId: '',
+      dayIndex: '',
+      slot: '',
+      value: JSON.stringify(publishPayload(sh)),
+    });
   });
   return objectsToRows(rows, WEEK_HEADERS);
 }

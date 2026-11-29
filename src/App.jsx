@@ -1040,18 +1040,43 @@ export function App() {
 
   const handlePublishWeek = () => {
     if (!canManagePublish) return;
-    updateActiveSheet(sh => withWeekPublishStatus(sh, WEEK_STATUS_PUBLISHED, {
-      by: account.user?.email || account.user?.fullName || account.user?.username || '',
-      action: 'publish'
-    }));
+    const by = account.user?.email || account.user?.fullName || account.user?.username || '';
+    updateSheetState((st) => {
+      const sheets = st.sheets.map((sh) => (
+        sh.id === activeSheet.id
+          ? withWeekPublishStatus(sh, WEEK_STATUS_PUBLISHED, { by, action: 'publish' })
+          : sh
+      ));
+      const nextSt = { ...st, sheets };
+      const base = storeRef.current || store;
+      const nextStore = {
+        ...base,
+        sheetsByDept: { ...base.sheetsByDept, [activeDept.id]: nextSt },
+      };
+      // Đẩy Sheet ngay (publish_meta) — User máy khác hết mask draft.
+      queueMicrotask(() => flushStore(nextStore, { skipCloud: useF210SoT }));
+      return nextSt;
+    });
   };
 
   const handleUnpublishWeek = () => {
     if (!canManagePublish) return;
-    updateActiveSheet(sh => withWeekPublishStatus(sh, WEEK_STATUS_DRAFT, {
-      by: account.user?.email || account.user?.fullName || account.user?.username || '',
-      action: 'unpublish'
-    }));
+    const by = account.user?.email || account.user?.fullName || account.user?.username || '';
+    updateSheetState((st) => {
+      const sheets = st.sheets.map((sh) => (
+        sh.id === activeSheet.id
+          ? withWeekPublishStatus(sh, WEEK_STATUS_DRAFT, { by, action: 'unpublish' })
+          : sh
+      ));
+      const nextSt = { ...st, sheets };
+      const base = storeRef.current || store;
+      const nextStore = {
+        ...base,
+        sheetsByDept: { ...base.sheetsByDept, [activeDept.id]: nextSt },
+      };
+      queueMicrotask(() => flushStore(nextStore, { skipCloud: useF210SoT }));
+      return nextSt;
+    });
   };
 
   const auditActorLabel = () => (
