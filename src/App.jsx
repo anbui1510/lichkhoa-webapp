@@ -95,7 +95,16 @@ import {
   withWeekPublishStatus,
   canManageWeekPublish,
 } from './logic/weekPublish';
-import { formatLockAtLabel, isLeaveWindowOpen } from './logic/editWindows';
+import {
+  canUserEditMonth,
+  isMonthPublished,
+  MONTH_STATUS_DRAFT,
+  MONTH_STATUS_PUBLISHED,
+  openMonth,
+  shouldMaskMonthForViewer,
+  withMonthPublishStatus,
+} from './logic/monthPublish';
+import { formatLockAtLabel, isLeaveWindowOpen, isMonthWindowOpen } from './logic/editWindows';
 import { canMutateLeaveEntry, resolveActorLeaveKeys } from './logic/leaveOwnership';
 import { ConfirmDialog, useConfirm } from './components/ConfirmDialog';
 import {
@@ -660,6 +669,7 @@ export function App() {
   // F-210 LWW SoT chỉ khi API backend; F-304 dùng useSheetSync khi sheet backend
   const useF210SoT = !isSheetBackend() && sheetLinked;
   const leaveWindowOpen = isLeaveWindowOpen(account.scheduleConfig);
+  const monthWindowOpen = isMonthWindowOpen(account.scheduleConfig);
   const leaveKeys = useMemo(
     () => resolveActorLeaveKeys(account.user, staffList, account.rosterPeople),
     [account.user, staffList, account.rosterPeople]
@@ -670,18 +680,24 @@ export function App() {
   })();
   const canWriteSheet = (() => {
     if (isModOrAdminRole) return true;
-    // F-214: User ghi SoT khi cửa sổ nghỉ còn mở (LWW + conflict dialog như Mod).
+    // F-214 + F-215: User ghi SoT khi cửa sổ nghỉ hoặc tháng còn mở.
     const role = String(account.user?.role || '');
-    return role === 'User' && leaveWindowOpen && useF210SoT;
+    return role === 'User' && (leaveWindowOpen || monthWindowOpen) && useF210SoT;
   })();
-  // F-212: Public/Unpublish — Admin/Mod server role hoặc actor admin (local / staff accessRole).
+  // F-212 / F-215: Public/Unpublish — Admin/Mod server role hoặc actor admin (local / staff accessRole).
   const canManagePublish = canManageWeekPublish(account.user, actor);
   const canManageLeaveLock = isModOrAdminRole || actor.kind === 'admin';
   const leaveLockedForMember = actor.kind === 'member' && !leaveWindowOpen;
+  const monthLockedForMember = actor.kind === 'member' && !monthWindowOpen;
   const leaveLockBanner = {
     leaveWindowOpen,
     leaveLockedForMember,
     leaveLabel: formatLockAtLabel(account.scheduleConfig?.leaveLockAt),
+    monthLabel: formatLockAtLabel(account.scheduleConfig?.monthLockAt)
+  };
+  const monthLockBanner = {
+    monthWindowOpen,
+    monthLockedForMember,
     monthLabel: formatLockAtLabel(account.scheduleConfig?.monthLockAt)
   };
 
@@ -712,17 +728,35 @@ export function App() {
   const sheets = sheetState.sheets;
   const activeSheet = sheets.find(s => s.id === sheetState.activeSheetId) || sheets[0];
   const weekMasked = shouldMaskWeekForViewer(activeSheet, account.user, actor);
+  const monthMasked = shouldMaskMonthForViewer(
+    activeSheet,
+    account.user,
+    actor,
+    activeSheet.monthKey
+  );
+  const monthEditAllowed = canUserEditMonth(
+    activeSheet,
+    account.scheduleConfig,
+    account.user,
+    actor,
+    new Date(),
+    activeSheet.monthKey
+  );
   const scheduleData = useMemo(() => {
     const weekStart = normalizeWeekStartIso(activeSheet.startDate);
     const days = buildWeekDays(weekStart);
-    const monthRoles = ensureMonthRolesFromGrid(activeSheet.monthRoles, activeSheet.monthGrid);
+    const sourceGrid = monthMasked ? {} : activeSheet.monthGrid;
+    const monthRoles = ensureMonthRolesFromGrid(activeSheet.monthRoles, sourceGrid);
     const withMonth = (base) => (
       monthRoles.length !== (activeSheet.monthRoles || []).length
         ? { ...base, monthRoles, monthRolesRecovered: true }
         : { ...base, monthRoles }
     );
+    const monthFields = monthMasked
+      ? { monthGrid: {}, monthMasked: true, monthPublishStatus: MONTH_STATUS_DRAFT }
+      : {};
     if (!weekMasked) {
-      return withMonth({ ...activeSheet, startDate: weekStart, days });
+      return withMonth({ ...activeSheet, startDate: weekStart, days, ...monthFields });
     }
     return withMonth({
       ...activeSheet,
@@ -733,8 +767,9 @@ export function App() {
       roomWarnings: [],
       weekMasked: true,
       publishStatus: WEEK_STATUS_DRAFT,
+      ...monthFields,
     });
-  }, [activeSheet, weekMasked, staffList]);
+  }, [activeSheet, weekMasked, monthMasked, staffList]);
 
   useEffect(() => {
     if (!activeSheet?.startDate) return;
@@ -1008,6 +1043,26 @@ export function App() {
     updateActiveSheet(sh => withWeekPublishStatus(sh, WEEK_STATUS_DRAFT, {
       by: account.user?.email || account.user?.fullName || account.user?.username || '',
       action: 'unpublish'
+    }));
+  };
+
+  const auditActorLabel = () => (
+    account.user?.email || account.user?.fullName || account.user?.username || ''
+  );
+
+  const handlePublishMonth = () => {
+    if (!canManagePublish) return;
+    updateActiveSheet(sh => withMonthPublishStatus(sh, MONTH_STATUS_PUBLISHED, {
+      by: auditActorLabel(),
+      action: 'publish_month'
+    }));
+  };
+
+  const handleUnpublishMonth = () => {
+    if (!canManagePublish) return;
+    updateActiveSheet(sh => withMonthPublishStatus(sh, MONTH_STATUS_DRAFT, {
+      by: auditActorLabel(),
+      action: 'unpublish_month'
     }));
   };
 
@@ -1303,7 +1358,7 @@ export function App() {
   const handleMonthKeyChange = (baseKey, delta) => {
     const next = shiftCalendarMonth(baseKey, delta);
     markMonthNavigation();
-    updateActiveSheet(sh => ({ ...sh, monthKey: next }));
+    updateActiveSheet(sh => openMonth(sh, next));
   };
 
   const handleLeaveMonthKeyChange = (baseKey, delta) => {
@@ -1333,7 +1388,7 @@ export function App() {
   };
 
   const handleMonthMerges = (monthMerges) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     updateActiveSheet(sh => ({ ...sh, monthMerges }));
   };
 
@@ -1343,7 +1398,7 @@ export function App() {
   };
 
   const handleFreeze = (scope, patch) => {
-    if (!allow(scope === 'month' ? 'month' : 'week')) return;
+    if (scope === 'month' ? !monthEditAllowed : !allow('week')) return;
     updateActiveSheet(sh => {
       const freeze = { ...(sh.freeze || {}) };
       freeze[scope] = { ...(freeze[scope] || {}), ...patch };
@@ -1485,7 +1540,7 @@ export function App() {
   };
 
   const handleUpdateMonthCell = (iso, roleKey, session, value) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     updateActiveSheet(sh => ({
       ...sh,
       monthGrid: { ...(sh.monthGrid || {}), [sessionCellKey(iso, roleKey, session)]: value ?? '' }
@@ -1493,7 +1548,7 @@ export function App() {
   };
 
   const handleUpdateMonthCustomCell = (id, weekStart, slot, value) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     updateActiveSheet(sh => ({
       ...sh,
       monthGrid: { ...(sh.monthGrid || {}), [customCellKey(id, weekStart, slot)]: value ?? '' }
@@ -1501,7 +1556,7 @@ export function App() {
   };
 
   const handleInsertMonthColumn = (index, side) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     updateActiveSheet(sh => {
       const keys = columnSpecs(sh.monthColumnOrder, sh.monthColumnTitles, sh.daySessions).map(column => column.key);
       const key = `x:c${Date.now()}`;
@@ -1516,7 +1571,7 @@ export function App() {
   };
 
   const handleRenameMonthColumn = (key, title) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     updateActiveSheet(sh => ({
       ...sh,
       monthColumnTitles: { ...(sh.monthColumnTitles || {}), [key]: String(title || '').trim() || 'Cột mới' }
@@ -1524,7 +1579,7 @@ export function App() {
   };
 
   const handleRemoveMonthColumn = (key) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     if (!String(key).startsWith('x:')) return;
     const id = String(key).slice(2);
     updateActiveSheet(sh => {
@@ -1563,7 +1618,7 @@ export function App() {
   };
 
   const handleAddMonthRole = (roleInput) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     let next = null;
     if (roleInput && typeof roleInput === 'object' && roleInput.key) {
       next = {
@@ -1592,7 +1647,7 @@ export function App() {
   };
 
   const handleInsertMonthRole = (index) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     markMonthLayoutEdit();
     updateActiveSheet(sh => {
       const roles = resolveMonthRoles(sh.monthRoles);
@@ -1604,7 +1659,7 @@ export function App() {
   };
 
   const handleRenameMonthRole = (roleKey, raw) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     markMonthLayoutEdit();
     const text = String(raw || '').trim();
     const matched = matchTask(text, taskList);
@@ -1619,7 +1674,7 @@ export function App() {
   };
 
   const handleDeleteMonthRole = (roleKey) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     markMonthLayoutEdit();
     updateActiveSheet(sh => {
       const monthGrid = { ...(sh.monthGrid || {}) };
@@ -1635,7 +1690,7 @@ export function App() {
   };
 
   const handleReorderMonthRole = (roleKey, delta) => {
-    if (!allow('month')) return;
+    if (!monthEditAllowed) return;
     const step = Number(delta);
     if (!step) return;
     markMonthLayoutEdit();
@@ -2072,12 +2127,19 @@ export function App() {
       onPublishWeek={canManagePublish ? handlePublishWeek : undefined}
       onUnpublishWeek={canManagePublish ? handleUnpublishWeek : undefined}
       weekPublished={isWeekPublished(activeSheet)}
+      onPublishMonth={canManagePublish ? handlePublishMonth : undefined}
+      onUnpublishMonth={canManagePublish ? handleUnpublishMonth : undefined}
+      monthPublished={isMonthPublished(activeSheet, activeSheet.monthKey)}
       canManagePublish={canManagePublish}
       weekMasked={weekMasked}
+      monthMasked={monthMasked}
+      monthEditAllowed={monthEditAllowed}
       actor={actor}
       leaveLockBanner={leaveLockBanner}
+      monthLockBanner={monthLockBanner}
       leaveReadOnly={leaveLockedForMember || (actor.kind === 'member' && leaveKeys.size === 0)}
       leaveLockAt={account.scheduleConfig?.leaveLockAt}
+      monthLockAt={account.scheduleConfig?.monthLockAt}
       canManageLeaveLock={canManageLeaveLock}
       leaveLockBusy={leaveLockBusy}
       onSaveLeaveLock={handleSaveLeaveLock}

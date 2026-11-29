@@ -9,6 +9,7 @@ import { rectSelectionHooks } from '../logic/rectSelection';
 import { combineMerges, mergeMenuItems, userMerges } from '../logic/merges';
 import { activeEntry, expandSharedTaskStyles, paintCell, pushFormatUndo, selectedEntries } from '../logic/cellFormat';
 import { LeaveLockHeaderControl } from './LeaveLockHeaderControl';
+import { MonthLockHeaderControl } from './MonthLockHeaderControl';
 import {
   currentMonthKey,
   ensureMonthRolesFromGrid,
@@ -328,12 +329,19 @@ export function SheetView({
   onPublishWeek,
   onUnpublishWeek,
   weekPublished = true,
+  onPublishMonth,
+  onUnpublishMonth,
+  monthPublished = true,
   canManagePublish = false,
   weekMasked = false,
+  monthMasked = false,
+  monthEditAllowed = false,
   actor,
   leaveLockBanner = null,
+  monthLockBanner = null,
   leaveReadOnly = false,
   leaveLockAt = null,
+  monthLockAt = null,
   canManageLeaveLock = false,
   leaveLockBusy = false,
   onSaveLeaveLock,
@@ -1160,8 +1168,10 @@ export function SheetView({
   const activePlan = sheetPlans.some(([id]) => id === plan) ? plan : (sheetPlans[0]?.[0] || plan);
   const calMonth = activePlan === 'leave' ? activeLeaveMonth : activeStudyMonth;
   shownPlanRef.current = activePlan;
-  const planLocked = !canEdit(actor, activePlan);
-  const bookLocked = !canEdit(actor, 'week') && !canEdit(actor, 'month');
+  const planLocked = activePlan === 'month'
+    ? !monthEditAllowed
+    : !canEdit(actor, activePlan);
+  const bookLocked = !canEdit(actor, 'week') && !monthEditAllowed && !canEdit(actor, 'month');
 
   const openPlan = (id) => {
     try {
@@ -1200,6 +1210,14 @@ export function SheetView({
                   {activePlan === 'leave' && (
                     <LeaveLockHeaderControl
                       leaveLockAt={leaveLockAt}
+                      canManage={canManageLeaveLock}
+                      busy={leaveLockBusy}
+                      onSave={onSaveLeaveLock}
+                    />
+                  )}
+                  {activePlan === 'month' && (
+                    <MonthLockHeaderControl
+                      monthLockAt={monthLockAt}
                       canManage={canManageLeaveLock}
                       busy={leaveLockBusy}
                       onSave={onSaveLeaveLock}
@@ -1303,7 +1321,14 @@ export function SheetView({
             onPublishWeek={activePlan === 'week' && canManagePublish ? onPublishWeek : undefined}
             onUnpublishWeek={activePlan === 'week' && canManagePublish ? onUnpublishWeek : undefined}
             weekPublished={weekPublished}
-            onDaySessions={canEdit(actor, activePlan) ? onDaySessions : undefined}
+            onPublishMonth={activePlan === 'month' && canManagePublish ? onPublishMonth : undefined}
+            onUnpublishMonth={activePlan === 'month' && canManagePublish ? onUnpublishMonth : undefined}
+            monthPublished={monthPublished}
+            onDaySessions={
+              activePlan === 'month'
+                ? (monthEditAllowed ? onDaySessions : undefined)
+                : (canEdit(actor, activePlan) ? onDaySessions : undefined)
+            }
             onDownload={handleDownload}
             locked={planLocked}
             taskColorEdit={activePlan === 'month' ? monthTaskColorEdit : null}
@@ -1334,6 +1359,36 @@ export function SheetView({
               Publish
             </button>
           )}
+        </div>
+      )}
+
+      {activePlan === 'month' && monthMasked && (
+        <div className="week-draft-banner" role="status">
+          Tháng này chưa công bố. Bạn sẽ thấy lịch sau khi Mod/Admin bấm Publish.
+        </div>
+      )}
+      {activePlan === 'month' && !monthMasked && canManagePublish && !monthPublished && (
+        <div className="week-draft-banner week-draft-banner--mod" role="status">
+          <span>Bản nháp tháng — User trong khoa chưa thấy. Bấm Publish khi đã chốt (~ngày 25).</span>
+          {onPublishMonth && (
+            <button
+              type="button"
+              className="week-draft-banner__publish"
+              onClick={onPublishMonth}
+            >
+              Publish
+            </button>
+          )}
+        </div>
+      )}
+      {activePlan === 'month' && monthLockBanner?.monthLockedForMember && (
+        <div className="week-draft-banner week-draft-banner--mod" role="status">
+          {`Đã khóa lịch tháng (hạn ${monthLockBanner.monthLabel}). Liên hệ Mod để chỉnh giúp.`}
+        </div>
+      )}
+      {activePlan === 'month' && monthLockBanner && !monthLockBanner.monthLockedForMember && monthPublished && !monthMasked && (
+        <div className="week-draft-banner" role="status">
+          {`Cửa sổ sửa tháng: mở đến ${monthLockBanner.monthLabel}.`}
         </div>
       )}
 
@@ -1404,19 +1459,19 @@ export function SheetView({
             <MonthSheet
               visible={activePlan === 'month'}
               monthKey={activeMonth}
-              monthGrid={scheduleData.monthGrid}
+              monthGrid={monthMasked ? {} : scheduleData.monthGrid}
               roles={visibleMonthRoles}
               columnOrder={scheduleData.monthColumnOrder}
               columnTitles={scheduleData.monthColumnTitles}
               daySessions={scheduleData.daySessions}
-              monthMerges={scheduleData.monthMerges}
+              monthMerges={monthMasked ? [] : scheduleData.monthMerges}
               cellStyles={scheduleData.cellStyles}
               bridge={bridge}
               formatCtl={formatCtl}
               uiRef={uiRef}
-              onUpdateCell={activePlan === 'month' && !planLocked ? onUpdateMonthCell : undefined}
-              onRequestAdd={activePlan === 'month' && !planLocked ? () => setAddOpen(true) : undefined}
-              readOnly={activePlan !== 'month' || planLocked}
+              onUpdateCell={activePlan === 'month' && !planLocked && !monthMasked ? onUpdateMonthCell : undefined}
+              onRequestAdd={activePlan === 'month' && !planLocked && !monthMasked ? () => setAddOpen(true) : undefined}
+              readOnly={activePlan !== 'month' || planLocked || monthMasked}
               onDeleteRole={onDeleteMonthRole}
               onReorderRole={onReorderMonthRole}
               onInsertRole={onInsertMonthRole}

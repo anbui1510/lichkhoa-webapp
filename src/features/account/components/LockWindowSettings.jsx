@@ -72,7 +72,7 @@ export function LockWindowSettings({
       <Alert className="mt-3">
         <AlertTitle>Hạn hiện tại</AlertTitle>
         <AlertDescription>
-          Nghỉ: {formatLockAtLabel(config?.leaveLockAt)} · Tháng: {formatLockAtLabel(config?.monthLockAt)}
+          Nghỉ: {formatLockAtLabel(config?.leaveLockAt)} · Tháng (F-215): {formatLockAtLabel(config?.monthLockAt)}
         </AlertDescription>
       </Alert>
 

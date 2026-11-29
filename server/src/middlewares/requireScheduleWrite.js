@@ -1,21 +1,11 @@
 import { isFullAccessRole, ROLE_USER } from '../services/adminBootstrap.js';
 import { getScheduleConfig } from '../services/scheduleConfigService.js';
-import { isLeaveWindowOpen } from '../../../src/logic/editWindows.js';
+import { mayWriteSchedule } from '../../../src/logic/mayWriteSchedule.js';
+
+export { mayWriteSchedule };
 
 /**
- * Admin/Mod luôn được ghi; User chỉ khi cửa sổ nghỉ còn mở (F-214).
- * @param {string} role
- * @param {{ leaveLockAt?: unknown } | null | undefined} config
- * @param {Date} [now]
- */
-export function mayWriteSchedule(role, config, now = new Date()) {
-  if (isFullAccessRole(role)) return true;
-  if (String(role || '') === ROLE_USER) return isLeaveWindowOpen(config, now);
-  return false;
-}
-
-/**
- * F-210 + F-214: Admin/Mod luôn ghi SoT; User chỉ khi cửa sổ nghỉ còn mở.
+ * F-210 + F-214 + F-215: Admin/Mod luôn ghi SoT; User khi leave hoặc month window mở.
  */
 export async function requireScheduleWrite(req, res, next) {
   if (isFullAccessRole(req.user?.role)) {
@@ -29,11 +19,11 @@ export async function requireScheduleWrite(req, res, next) {
         return next();
       }
       return res.status(403).json({
-        error: 'Đã khóa lịch nghỉ. Liên hệ Mod để chỉnh giúp.'
+        error: 'Đã khóa lịch nghỉ/tháng. Liên hệ Mod để chỉnh giúp.'
       });
     } catch (error) {
       return res.status(error.status || 500).json({
-        error: error.message || 'Không kiểm tra được cửa sổ khóa nghỉ.'
+        error: error.message || 'Không kiểm tra được cửa sổ khóa.'
       });
     }
   }
