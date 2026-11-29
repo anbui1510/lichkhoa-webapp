@@ -32,6 +32,7 @@ import { applySheetZoom, patchHotCells, watchSheetViewport } from '../logic/shee
 import { taskForRole } from '../logic/taskMatch';
 import { buildSessionAlertRow, lockConflictMessages } from '../logic/warningResolve';
 import { buildWeekDays, missingFixedTaskMessages, normalizeWeekStartIso } from '../logic/schedulerEngine';
+import { liveRoomShortageMessages } from '../logic/roomDuty';
 import { leadingTask, orderCellText } from '../logic/cellOrder';
 import { canEdit, canSee, firstSheetPlan } from '../logic/access';
 import { traineeCovers, traineeOnWeek } from '../logic/traineePeriod';
@@ -504,9 +505,18 @@ export function SheetView({
   const sessions = normalizeDaySessions(scheduleData.daySessions);
   const cathRoles = cathRolesForWeekGrid(scheduleData.cathRoles, scheduleData.monthRoles);
   const cathRolesForAlerts = cathRoles.filter((row) => row.key !== CATH_ADD_SLOT_KEY);
+  const liveRoomAlerts = liveRoomShortageMessages({
+    grid,
+    staffList: weekStaff,
+    days,
+    sessions,
+    taskList,
+    roomTable,
+  });
   const alertRows = [
     ...asArray(warnings),
     ...asArray(roomWarnings),
+    ...liveRoomAlerts,
     ...lockConflictMessages({ grid, staffList: weekStaff, days, sessions, taskList }),
     ...missingFixedTaskMessages({
       grid,

@@ -2,6 +2,11 @@
  * F-211 — roomTable: cột = bác sĩ tuần; hàng 1 = shortName; hàng 2–3 = tên phòng.
  */
 
+import { asArray } from './sheetStore/tableUtils.js';
+import { splitTaskCodes } from './cellOrder.js';
+import { sessionLabel } from './monthSchedule.js';
+import { isWardAlertTask, taskAlerts } from './taskAlert.js';
+
 const DEFAULT_ROW_HEIGHT = 32;
 const DEFAULT_COL_WIDTH = 120;
 
@@ -322,4 +327,110 @@ export function missingPrimaryWarnings(roomTable) {
   return roomDutiesOf(roomTable)
     .filter((duty) => duty.room && !duty.primary)
     .map((duty) => `Bệnh phòng ${duty.room}: chưa có BS chính.`);
+}
+
+function findTaskByCode(code, taskList) {
+  const needle = fold(code);
+  return asArray(taskList).find((task) => fold(task.code) === needle) || null;
+}
+
+function matchStaffNames(text, staffList) {
+  const found = [];
+  String(text || '').split(/[,;/|\n]+/).map((item) => item.trim()).filter(Boolean).forEach((part) => {
+    const key = staffNameKey(part.replace(/\([^)]*\)/g, ''));
+    const hit = asArray(staffList).find((person) => (
+      staffNameKey(person.shortName) === key || staffNameKey(person.name) === key
+    ));
+    if (hit && !found.some((person) => person.id === hit.id)) found.push(hit);
+  });
+  return found;
+}
+
+function cellTokens(grid, person, dayIndex, session, taskList) {
+  return splitTaskCodes(grid?.[person.shortName]?.[dayIndex]?.[session], taskList);
+}
+
+function personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList) {
+  const codes = cellTokens(grid, person, dayIndex, session, taskList);
+  if (codes.some((code) => ['p', 'bu', 'ct', 'h'].includes(fold(code)))) return true;
+  return codes.some((code) => {
+    const existing = findTaskByCode(code, taskList);
+    if (!existing || !wardTask) return false;
+    const locks = asArray(existing.locks);
+    return locks.includes(wardTask.id)
+      || locks.some((item) => fold(item) === fold(wardTask.code))
+      || locks.some((item) => fold(item) === 'bp' || fold(item) === 'benh phong');
+  });
+}
+
+function anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList) {
+  const needle = fold(room);
+  return asArray(staffList).some((person) => (
+    cellTokens(grid, person, dayIndex, session, taskList).some((code) => fold(code) === needle)
+  ));
+}
+
+/**
+ * Cảnh báo thiếu BP live từ lưới tuần + bảng phòng (không cần chạy lại auto).
+ * Khi chính + hỗ trợ đều bị khóa BP / nghỉ → «Bệnh phòng … không xếp được …».
+ */
+export function liveRoomShortageMessages({
+  grid,
+  staffList,
+  days,
+  sessions,
+  taskList,
+  roomTable,
+}) {
+  const wardTask = asArray(taskList).find(isWardAlertTask);
+  if (!wardTask || !taskAlerts(wardTask)) return [];
+  const duties = roomDutiesOf(roomTable);
+  if (!duties.length) return [];
+  const dayList = asArray(days);
+  const sessionIds = asArray(sessions).filter(Boolean);
+  const weekdaySessions = sessionIds.filter((id) => id === 'S' || id === 'C');
+  const explicit = asArray(wardTask.fixedSlots).filter((slot) => (
+    dayList[slot.day] && sessionIds.includes(slot.session)
+  ));
+  const plan = explicit.length
+    ? explicit
+    : [0, 1, 2, 3, 4]
+      .filter((day) => dayList[day])
+      .flatMap((day) => weekdaySessions.map((session) => ({ day, session })));
+  const slotsByDay = new Map();
+  plan.forEach((slot) => {
+    const list = slotsByDay.get(slot.day) || [];
+    if (!list.includes(slot.session)) list.push(slot.session);
+    slotsByDay.set(slot.day, list);
+  });
+
+  const messages = [];
+  duties.forEach(({ room, primary, deputies }) => {
+    if (!room) return;
+    const ordered = [
+      ...matchStaffNames(primary, staffList),
+      ...(deputies || []).flatMap((name) => matchStaffNames(name, staffList)),
+    ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
+    if (!ordered.length) return;
+
+    slotsByDay.forEach((useSessions, dayIndex) => {
+      const day = dayList[dayIndex];
+      if (!day) return;
+      const missed = useSessions.filter((session) => {
+        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
+        return !ordered.some((person) => (
+          !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList)
+        ));
+      });
+      if (!missed.length) return;
+      const tried = ordered.map((person) => person.shortName).join(', ');
+      messages.push(
+        `Bệnh phòng ${room}: không xếp được ${day.dayName} ${day.dateStr}`
+        + ` (${missed.map((id) => sessionLabel(id) || id).join(', ')})`
+        + (tried ? ` — đã thử ${tried}` : '')
+        + '. Cần bổ sung.',
+      );
+    });
+  });
+  return messages;
 }

@@ -1,9 +1,9 @@
 import { asArray } from './sheetStore/tableUtils.js';
-import { splitTaskCodes } from './cellOrder';
-import { leaveCovers } from './leaveRepeat';
-import { sessionLabel } from './monthSchedule';
-import { dutyPins, dutyScheduleTask } from './staffDuties';
-import { alertMuted } from './taskAlert';
+import { splitTaskCodes } from './cellOrder.js';
+import { leaveCovers } from './leaveRepeat.js';
+import { sessionLabel } from './monthSchedule.js';
+import { dutyPins, dutyScheduleTask } from './staffDuties.js';
+import { alertMuted } from './taskAlert.js';
 
 const SESSION_ID = { Sáng: 'S', Trưa: 'R', Chiều: 'C', Tối: 'T' };
 const DAY_NAME = '(?:T[2-7]|CN)';
@@ -171,6 +171,25 @@ export function warningStillApplies(message, ctx) {
     return missingRooms(grid, staffList, dayIndex, ids, room, taskList).length > 0;
   }
 
+  const roomUnplaced = text.match(new RegExp(
+    `^Bệnh phòng (.+?): không xếp được (${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`
+  ));
+  if (roomUnplaced) {
+    const [, room, dayName, dateStr] = roomUnplaced;
+    const dayIndex = dayIndexOf(days, dayName, dateStr);
+    if (dayIndex < 0) return true;
+    const multi = text.match(/\(([^)]*)\)/);
+    const ids = [];
+    if (multi) {
+      if (/Sáng/.test(multi[1])) ids.push('S');
+      if (/Trưa/.test(multi[1])) ids.push('R');
+      if (/Chiều/.test(multi[1])) ids.push('C');
+      if (/Tối/.test(multi[1])) ids.push('T');
+    }
+    const useIds = ids.length ? ids : (sessions?.length ? sessions : ['S', 'C']);
+    return missingRooms(grid, staffList, dayIndex, useIds, room, taskList).length > 0;
+  }
+
   return true;
 }
 
@@ -308,15 +327,34 @@ export function shortMissingLabel(message, ctx = {}) {
   }
   const lock = text.match(new RegExp(`^(.+?) khóa (.+?) (${DAY_NAME}) `));
   if (lock) return `${lock[1]} khóa ${lock[2]}`;
+  const roomShortage = text.match(/^Bệnh phòng (.+?): không xếp được/);
+  if (roomShortage) {
+    const names = roomParts(roomShortage[1]);
+    return names.length ? `Thiếu BP ${names.join(', ')}` : '';
+  }
   const room = text.match(/^Bệnh phòng (.+?):/);
   if (room) {
     const names = roomParts(room[1]);
     const found = locateAlert(text, days);
-    const ids = found?.sessionId ? [found.sessionId] : ['S', 'C'];
+    // «(Sáng, Chiều)» không khớp 1 session — dùng S+C
+    let ids = ['S', 'C'];
+    if (found?.sessionId) ids = [found.sessionId];
+    else {
+      const multi = text.match(/\(([^)]*(?:Sáng|Chiều|Trưa|Tối)[^)]*)\)/);
+      if (multi) {
+        const picked = [];
+        if (/Sáng/.test(multi[1])) picked.push('S');
+        if (/Trưa/.test(multi[1])) picked.push('R');
+        if (/Chiều/.test(multi[1])) picked.push('C');
+        if (/Tối/.test(multi[1])) picked.push('T');
+        if (picked.length) ids = picked;
+      }
+    }
     const missing = found && found.dayIndex >= 0
       ? missingRooms(ctx.grid, ctx.staffList, found.dayIndex, ids, names.join(','), ctx.taskList)
       : names;
-    return missing.length ? `Thiếu BP ${missing.join(', ')}` : '';
+    // Không ẩn cảnh báo khi parse session lệch — vẫn hiện tên phòng.
+    return `Thiếu BP ${(missing.length ? missing : names).join(', ')}`;
   }
   const study = text.match(new RegExp(
     `^Không xếp được lịch (?:học|dạy) "(.+?)" (${DAY_NAME}) (\\d{1,2}\\/\\d{1,2}) (Sáng|Trưa|Chiều|Tối):`

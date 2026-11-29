@@ -482,7 +482,15 @@ export function generateWeeklySchedule({
 
   const lockedBy = (value, task) => tokens(value, taskList).filter((code) => {
     const existing = findTaskByCode(code, taskList);
-    return existing && task && (existing.locks || []).includes(task.id);
+    if (!existing || !task) return false;
+    const locks = existing.locks || [];
+    if (locks.includes(task.id)) return true;
+    if (locks.some((item) => fold(item) === fold(task.code))) return true;
+    // Khóa BP theo mã/nhóm «bp» khi task bệnh phòng
+    if (isWardTask(task) && locks.some((item) => fold(item) === 'bp' || fold(item) === 'benh phong')) {
+      return true;
+    }
+    return false;
   });
 
   const absent = (value) => tokens(value, taskList).some(code => ['p', 'bu', 'ct', 'h'].includes(fold(code)));
@@ -667,20 +675,22 @@ export function generateWeeklySchedule({
           assignDay(winner, day, useSessions, room);
           return;
         }
-        // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống của BS chính.
-        let placedAny = false;
+        // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống; buổi không xếp được → cảnh báo.
+        const missed = [];
         useSessions.forEach((session) => {
           const freePerson = ordered.find(person => personFree(person, day, session));
-          if (!freePerson) return;
+          if (!freePerson) {
+            missed.push(session);
+            return;
+          }
           put(freePerson, day, session, room);
-          placedAny = true;
         });
-        if (placedAny) return;
-        // Hết chính + phụ → trống cả ngày (không BS ngoài list).
+        if (!missed.length) return;
+        // Hết chính + hỗ trợ cho (các) buổi còn trống.
         const tried = ordered.map(person => person.shortName).join(', ');
         reportRoom(
           `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-          + ` (${useSessions.map(id => SESSION_LABEL[id] || id).join(', ')})`
+          + ` (${missed.map(id => SESSION_LABEL[id] || id).join(', ')})`
           + (tried ? ` — đã thử ${tried}` : '')
           + '. Cần bổ sung.'
         );
