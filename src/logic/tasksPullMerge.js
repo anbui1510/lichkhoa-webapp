@@ -13,8 +13,14 @@ export function mergeTasksOnPull(localStore, remoteStore) {
   );
   const departments = asArray(remoteStore.departments).map((dept) => {
     const localDept = localById.get(dept.id);
-    if (!localDept || !asArray(localDept.tasks).length) return dept;
-    return { ...dept, tasks: localDept.tasks };
+    if (!localDept) return dept;
+    const keepTasks = asArray(localDept.tasks).length > 0;
+    if (!keepTasks && localDept.customCategories == null) return dept;
+    return {
+      ...dept,
+      tasks: keepTasks ? localDept.tasks : dept.tasks,
+      customCategories: localDept.customCategories ?? dept.customCategories,
+    };
   });
   return { ...remoteStore, departments };
 }

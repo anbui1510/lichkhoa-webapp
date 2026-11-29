@@ -74,6 +74,8 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-31 | `weekGridAt` còn TTL | `mergeWeekViewCursor` giữ local `grid`/`weeks`; hết TTL lấy remote (sau BR-304-30) |
 | BR-304-32 | pagehide / đổi tab sheet | `flushStore` — localStorage + push Sheet ngay (không chờ debounce 800ms) |
 | BR-304-33 | F5 reset view | `resetActiveSheetView` chuyển tuần như `openWeek` (snapshot cũ → `weeks`, load `weeks[monday]` hoặc lưới trống) |
+| BR-304-42 | Tab Task | Ghi `display`, `warn`, `rotate`, `categoryLabel` (F-218) — thiếu cột cũ: `display=both`, `warn=true`, `rotate=false` |
+| BR-304-43 | `_meta` | `customCategories` JSON — nhóm nghiệp vụ tạo trong Sửa Task |
 
 ## Test cases
 
@@ -115,6 +117,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-39 | cath_meta round-trip LichTuan | cathRoles/cathGrid giữ sau import |
 | TC-F304-40 | mergeTasksOnPull khi tasksAt fresh | Giữ encodeDuty/dutyRole local |
 | TC-F304-41 | mergeLeavePreferIdentity | Sheet trống shortName → giữ tên local cùng id |
+| TC-F218-01..06 | Task editor persist (F-218) | `display`/`warn`/`rotate`/`categoryLabel` + `customCategories` |
 
 ## Definition of Done
 

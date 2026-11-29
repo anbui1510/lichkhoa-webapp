@@ -1,7 +1,34 @@
+import { DEFAULT_CATEGORIES } from '../../store/constants.js';
 import { TASK_HEADERS } from './constants.js';
-import { asArray, boolCell, numCell, objectsToRows, parseJsonArrayCell, rowsToObjects } from './tableUtils.js';
+import {
+  asArray,
+  boolCell,
+  numCell,
+  objectsToRows,
+  parseJsonArrayCell,
+  parseJsonCell,
+  rowsToObjects,
+} from './tableUtils.js';
 
-/** TC-F304-03 */
+const BUILTIN_CATEGORY_KEYS = new Set(DEFAULT_CATEGORIES.map((c) => c.key));
+
+function builtinCategoryLabel(key) {
+  return DEFAULT_CATEGORIES.find((c) => c.key === key)?.label || '';
+}
+
+/** TC-F304-03 / F-218 */
+export function parseTaskDisplay(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'week' || raw === 'lower' || raw === 'both') return raw;
+  return 'both';
+}
+
+export function taskCategoryLabel(task) {
+  const saved = String(task?.categoryLabel || '').trim();
+  if (saved) return saved;
+  return builtinCategoryLabel(task?.category);
+}
+
 export function importTaskRows(rows) {
   const objs = rowsToObjects(rows, TASK_HEADERS);
   return objs.map((row) => ({
@@ -28,6 +55,10 @@ export function importTaskRows(rows) {
     fixedDays: parseJsonArrayCell(row.fixedDaysJson, []),
     fixedSlots: parseJsonArrayCell(row.fixedSlotsJson, []),
     locks: parseJsonArrayCell(row.locksJson, []),
+    display: parseTaskDisplay(row.display),
+    warn: row.warn === '' || row.warn == null ? true : boolCell(row.warn),
+    rotate: boolCell(row.rotate),
+    categoryLabel: String(row.categoryLabel || '').trim(),
   })).filter((t) => t.id);
 }
 
@@ -56,6 +87,55 @@ export function exportTaskRows(tasks) {
     fixedDaysJson: JSON.stringify(t.fixedDays || []),
     fixedSlotsJson: JSON.stringify(t.fixedSlots || []),
     locksJson: JSON.stringify(t.locks || []),
+    display: parseTaskDisplay(t.display),
+    warn: t.warn === false ? 'false' : 'true',
+    rotate: t.rotate ? 'true' : 'false',
+    categoryLabel: taskCategoryLabel(t),
   }));
   return objectsToRows(objects, TASK_HEADERS);
+}
+
+export function exportCustomCategoriesJson(list) {
+  return JSON.stringify(
+    asArray(list)
+      .map((c) => ({
+        key: String(c?.key || '').trim(),
+        label: String(c?.label || '').trim(),
+      }))
+      .filter((c) => c.key && !BUILTIN_CATEGORY_KEYS.has(c.key)),
+  );
+}
+
+export function categoriesFromTasks(tasks) {
+  const byKey = new Map();
+  asArray(tasks).forEach((t) => {
+    const key = String(t?.category || '').trim();
+    if (!key || BUILTIN_CATEGORY_KEYS.has(key)) return;
+    const label = String(t?.categoryLabel || '').trim() || key;
+    if (!byKey.has(key)) byKey.set(key, { key, label });
+  });
+  return [...byKey.values()];
+}
+
+/** F-218 — `_meta.customCategories` + nhãn trên dòng Task. */
+export function importCustomCategories(metaValue, tasks, fallback = []) {
+  const raw = String(metaValue ?? '').trim();
+  const fromMeta = raw
+    ? asArray(parseJsonCell(raw, []))
+    : asArray(fallback);
+  const cleaned = fromMeta
+    .map((c) => ({
+      key: String(c?.key || '').trim(),
+      label: String(c?.label || '').trim(),
+    }))
+    .filter((c) => c.key && !BUILTIN_CATEGORY_KEYS.has(c.key));
+  const byKey = new Map(
+    cleaned.map((c) => [c.key, { key: c.key, label: c.label || c.key }]),
+  );
+  categoriesFromTasks(tasks).forEach((c) => {
+    const prev = byKey.get(c.key);
+    if (!prev) byKey.set(c.key, c);
+    else if (!prev.label) byKey.set(c.key, c);
+  });
+  return [...byKey.values()];
 }

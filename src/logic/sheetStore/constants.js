@@ -43,6 +43,8 @@ export const TASK_HEADERS = [
   'bgColor', 'textColor', 'blocker', 'delta', 'dutyRole', 'encodeDuty',
   'buRt', 'buVg', 'deltaRt', 'deltaVg', 'triggerRT',
   'ownersJson', 'ownerOrderJson', 'fixedDaysJson', 'fixedSlotsJson', 'locksJson',
+  // Hiển thị (week/lower/both), cảnh báo, xoay vòng, nhãn nhóm — trước thiếu → mất sau F5/Sheet
+  'display', 'warn', 'rotate', 'categoryLabel',
 ];
 
 export const LEAVE_HEADERS = ['id', 'staffId', 'shortName', 'fromDate', 'toDate', 'note', 'type', 'payloadJson'];

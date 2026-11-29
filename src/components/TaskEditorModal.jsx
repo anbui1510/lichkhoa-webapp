@@ -351,7 +351,8 @@ export function TaskEditorModal({
       ownerOrder: form.ownerOrder,
       rotate: taskScope(form.scope) === 'week' && !!form.rotate,
       warn: form.warn !== false,
-      display: form.display === 'week' || form.display === 'lower' ? form.display : 'both'
+      display: form.display === 'week' || form.display === 'lower' ? form.display : 'both',
+      categoryLabel: categories.find(c => c.key === form.category)?.label || ''
     };
     // Chỉ hỏi lại khi gắn task có sẵn vào khối tuần — nút Lưu đã là xác nhận.
     if (linkedTask) {
@@ -626,8 +627,8 @@ export function TaskEditorModal({
                 <label className="form-label">Hiển thị</label>
                 <div className="choice-row" role="group" aria-label="Hiển thị">
                   {[
-                    ['week', 'Lịch Tuần'],
-                    ['lower', 'Trực chuyên môn']
+                    ['week', 'Lịch tuần'],
+                    ['lower', 'Lịch chuyên môn']
                   ].map(([id, label]) => {
                     const on = id === 'week' ? form.display !== 'lower' : form.display !== 'week';
                     return (
@@ -650,7 +651,7 @@ export function TaskEditorModal({
                     );
                   })}
                 </div>
-                <p className="form-hint">Lịch gồm 2 phần: Lịch tuần, task sẽ hiển thị vào ô của BS. Trực chuyên môn, task sẽ hiển thị giống Lịch tháng.</p>
+                <p className="form-hint">Lịch gồm 2 phần: Lịch tuần — task hiện trong ô BS. Lịch chuyên môn — task hiện khối dưới (giống lịch tháng).</p>
               </div>
             )}
             <label className="day-cal-study-long-row" style={{ marginTop: 10 }}>

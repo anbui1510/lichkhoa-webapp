@@ -4,9 +4,9 @@ Tạo Spreadsheet với các tab sau. Hàng 1 = header (copy từ cột trong de
 
 | Tab | Mục đích |
 |-----|----------|
-| `_meta` | Cột A=key, B=value: `schemaVersion`, `updatedAt`, `activeDeptId`, `deptName`, `deptCode` |
+| `_meta` | Cột A=key, B=value: `schemaVersion`, `updatedAt`, `activeDeptId`, `deptName`, `deptCode`, `customCategories` |
 | `NhanSu` | Nhân sự + `loginEmail` + `accessRole` + `access_week` … |
-| `Task` | Ca trực / task |
+| `Task` | Ca trực / task (+ `display`, `warn`, `rotate`, `categoryLabel`) |
 | `LichTuan` | `recordType`, `sheetId`, … — xem design.md |
 | `LichThang` | Lịch tháng (cell + meta) |
 | `LichNghi` | Lịch nghỉ |

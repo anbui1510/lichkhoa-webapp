@@ -161,8 +161,8 @@ test('TC-F201-CATH-12: source=month luôn đọc tháng dù cathGrid có stub r�
   assert.equal(rows[0][4], 'AN');
 });
 
-test('TC-F201-CATH-13: hàng trống phân tách merge full width', () => {
-  assert.deepEqual(blankWeekSeparatorRow(4), ['', '', '', '']);
+test('TC-F201-CATH-13: hàng phân tách «Lịch chuyên môn» merge full width', () => {
+  assert.deepEqual(blankWeekSeparatorRow(4), ['Lịch chuyên môn', '', '', '']);
   assert.deepEqual(weekCathSeparatorMerge(7, 18), [
     { row: 7, col: 0, rowspan: 1, colspan: 18 },
   ]);

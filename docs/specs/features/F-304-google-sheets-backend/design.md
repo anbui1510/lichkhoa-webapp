@@ -14,7 +14,7 @@ SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
 
 ### `_meta` (cột A=key, B=value)
 
-`schemaVersion`, `updatedAt`, `activeDeptId`, `deptName`, `deptCode`
+`schemaVersion`, `updatedAt`, `activeDeptId`, `deptName`, `deptCode`, `customCategories` (JSON `[{key,label}]` — F-218 nhóm nghiệp vụ custom)
 
 ### `NhanSu`
 
@@ -22,7 +22,9 @@ SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
 
 ### `Task`
 
-`id`, `code`, `name`, `category`, `session`, `scope`, `description`, `bgColor`, `textColor`, `blocker`, `delta`, `dutyRole`, `encodeDuty`, `buRt`, `buVg`, `deltaRt`, `deltaVg`, `triggerRT`, `ownersJson`, `ownerOrderJson`, `fixedDaysJson`, `fixedSlotsJson`, `locksJson`
+`id`, `code`, `name`, `category`, `session`, `scope`, `description`, `bgColor`, `textColor`, `blocker`, `delta`, `dutyRole`, `encodeDuty`, `buRt`, `buVg`, `deltaRt`, `deltaVg`, `triggerRT`, `ownersJson`, `ownerOrderJson`, `fixedDaysJson`, `fixedSlotsJson`, `locksJson`, `display`, `warn`, `rotate`, `categoryLabel`
+
+(`display` / `warn` / `rotate` / `categoryLabel` — F-218; Sheet cũ thiếu cột vẫn import được.)
 
 ### `LichNghi` / `LichHoc`
 

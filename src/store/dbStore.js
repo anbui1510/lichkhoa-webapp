@@ -3,7 +3,7 @@
 // ==========================================================================
 
 import { derivePositionFromTitle } from './constants.js';
-import timMachSeed from '../data/tim-mach-seed.json';
+import timMachSeed from '../data/tim-mach-seed.json' with { type: 'json' };
 import { isSheetBackend } from '../config/dataBackend.js';
 import { resolveTenant } from '../config/tenant.js';
 import { createEmptyTenantStore as buildEmptyTenantStore } from './sheetBootstrapStore.js';

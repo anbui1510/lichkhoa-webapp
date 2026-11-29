@@ -23,3 +23,4 @@
 | 3 | Apps Script | [x] |
 | 4 | Mapper + tests | [x] |
 | 5 | FE adapter + App.jsx | [x] |
+| 6 | F-218 Task `display`/`warn`/`rotate`/`categoryLabel` + `_meta.customCategories` | [x] |
