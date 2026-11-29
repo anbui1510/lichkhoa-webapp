@@ -971,7 +971,12 @@ export function SheetView({
 
   useEffect(() => {
     const hot = hotInstanceRef.current;
-    patchHotCells(hot, weekData);
+    // Sau «Tự động xếp»: loadData cả lưới (patch có thể bỏ qua nếu so sánh sót).
+    if (hot && scheduleData.autoScheduleAt) {
+      hot.loadData(weekData);
+    } else {
+      patchHotCells(hot, weekData);
+    }
     if (!hot) return;
     const meta = weekEditRef.current;
     const heights = measureWeekRowHeights(hot, weekData, {
@@ -983,13 +988,13 @@ export function SheetView({
     const changed = applyWeekRowHeights(hot, heights, weekSizeRef.current.rows);
     const align = () => {
       if (hot.isDestroyed) return;
-      if (changed) hot.render();
+      if (changed || scheduleData.autoScheduleAt) hot.render();
       syncWeekFrame(hot);
       stickWeekFreeze(hot);
     };
     requestAnimationFrame(() => requestAnimationFrame(align));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paintKey]);
+  }, [paintKey, scheduleData.autoScheduleAt]);
 
   useEffect(() => {
     if (plan !== 'week') return;

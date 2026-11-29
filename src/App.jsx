@@ -93,7 +93,7 @@ import {
 } from './logic/weekPublish';
 import { formatLockAtLabel, isLeaveWindowOpen } from './logic/editWindows';
 import { canMutateLeaveEntry, resolveActorLeaveKeys } from './logic/leaveOwnership';
-import { ConfirmDialog } from './components/ConfirmDialog';
+import { ConfirmDialog, useConfirm } from './components/ConfirmDialog';
 import {
   bootFromSheetOrCache,
   cacheStatusLabel,
@@ -317,6 +317,7 @@ export function App() {
   const [syncHint, setSyncHint] = useState('');
   const [sheetConflictOpen, setSheetConflictOpen] = useState(false);
   const [sheetBooted, setSheetBooted] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const sheetRevisionRef = useRef(0);
   const skipNextPersistRef = useRef(true);
   const [sheetConnectOpen, setSheetConnectOpen] = useState(false);
@@ -1000,8 +1001,8 @@ export function App() {
     }));
   };
 
-  // Run Auto-Scheduler Engine on the active sheet
-  const handleAutoSchedule = () => {
+  // Chạy engine xếp tuần — luôn sinh lại từ lịch tháng/nghỉ/task (không phụ thuộc lưới đang có).
+  const runAutoSchedule = useCallback(() => {
     if (!allow('week')) return;
     if (weekMasked) return;
     const sessions = normalizeDaySessions(activeSheet.daySessions);
@@ -1043,6 +1044,7 @@ export function App() {
     const afterCuts = result.leaveCuts || { bu: {}, phep: {} };
     const sheetId = activeSheet.id;
     const deptId = activeDept.id;
+    const autoAt = Date.now();
     setStore(prev => {
       const st = prev.sheetsByDept[deptId];
       const sh = st.sheets.find(item => item.id === sheetId) || st.sheets[0];
@@ -1059,6 +1061,7 @@ export function App() {
         buGrants: after,
         buPosted: after,
         leaveCuts: afterCuts,
+        autoScheduleAt: autoAt,
         weeks: {
           ...(sh.weeks || {}),
           [sh.startDate]: {
@@ -1095,6 +1098,27 @@ export function App() {
         }
       };
     });
+  }, [
+    activeDept,
+    activeSheet,
+    allow,
+    sheets,
+    staffList,
+    taskList,
+    weekMasked,
+  ]);
+
+  const handleAutoSchedule = async () => {
+    if (!allow('week') || weekMasked) return;
+    const ok = await confirm({
+      variant: 'primary',
+      title: 'Tự động xếp lịch tuần',
+      message: 'Bạn có chắc chắn muốn tự động xếp lịch không? Lịch tuần hiện tại sẽ được sinh lại từ lịch tháng, nghỉ và task.',
+      confirmText: 'Xếp lịch',
+      cancelText: 'Hủy',
+    });
+    if (!ok) return;
+    runAutoSchedule();
   };
 
   const sheetWithPrunedAlerts = (sh, people = staffList, tasks = taskList) => {
@@ -1987,7 +2011,7 @@ export function App() {
       onDeleteMonthRole={handleDeleteMonthRole}
       onReorderMonthRole={handleReorderMonthRole}
       onAutoSchedule={canManagePublish || allow('week') ? handleAutoSchedule : undefined}
-      onPourWeekFromMonth={canManagePublish || allow('week') ? handleAutoSchedule : undefined}
+      onPourWeekFromMonth={canManagePublish || allow('week') ? runAutoSchedule : undefined}
       onPublishWeek={canManagePublish ? handlePublishWeek : undefined}
       onUnpublishWeek={canManagePublish ? handleUnpublishWeek : undefined}
       weekPublished={isWeekPublished(activeSheet)}
@@ -2191,6 +2215,7 @@ export function App() {
           onCancel={() => setSheetConflictOpen(false)}
         />
       )}
+      {confirmDialog}
 
       <NotificationsPanel
         open={notifOpen}
