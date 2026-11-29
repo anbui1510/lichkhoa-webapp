@@ -256,6 +256,8 @@ export function readMonthCellForCathRole(monthGrid, iso, role, session, monthRol
 
 /**
  * true = bỏ pour lên hàng BS (chỉ hàng task dưới).
+ * Chỉ nhóm TT/TTCC (MONTH_CATH_ONLY / label cath-only).
+ * Thường trực / phòng khám: luôn đổ hàng BS — hàng cath legacy (vd. truc_chinh) không chặn Layer 2.
  * TT/TTCC: nếu task bật Hiển thị «Lịch tuần» (display week/both) thì vẫn đổ lên ô BS.
  */
 export function monthRoleUsesCathRow(role, cathRoles, monthRoles, taskList) {
@@ -264,6 +266,15 @@ export function monthRoleUsesCathRow(role, cathRoles, monthRoles, taskList) {
 
   const key = cathMonthKeyForRole(role, monthRoles);
   if (!key) return false;
+
+  const cathOnlyKind = MONTH_CATH_ONLY_KEYS.has(fold(key))
+    || isCathOnlyRoleLabelOrKey(key)
+    || isCathOnlyRoleLabelOrKey(role?.label);
+  if (!cathOnlyKind) {
+    // Không phải TT/TTCC — kể cả khi còn hàng cath legacy cùng key.
+    return false;
+  }
+
   if (MONTH_CATH_ONLY_KEYS.has(fold(key))) return true;
   if (isCathOnlyRoleLabelOrKey(key) || isCathOnlyRoleLabelOrKey(role?.label)) return true;
   if (asArray(cathRoles).some((row) => {
