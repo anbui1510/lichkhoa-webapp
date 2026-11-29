@@ -50,3 +50,13 @@ export function localStoreHasUsableSheetCache(store) {
   if ((dept.tasks?.length || 0) > 0) return true;
   return false;
 }
+
+/** `_meta.updatedAt` local còn mới → F5 không cần gọi bridge ngay. */
+export const SHEET_CACHE_FRESH_MS = 15 * 60 * 1000;
+
+export function isCloudMetaFresh(updatedAt, maxAgeMs = SHEET_CACHE_FRESH_MS, nowMs = Date.now()) {
+  if (!updatedAt) return false;
+  const ts = new Date(updatedAt).getTime();
+  if (!Number.isFinite(ts)) return false;
+  return nowMs - ts < maxAgeMs;
+}

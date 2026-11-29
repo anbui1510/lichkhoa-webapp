@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   bridgeRetryDelayMs,
   isBridgeAbortError,
+  isCloudMetaFresh,
   isRetryableBridgeNetworkError,
   localStoreHasUsableSheetCache,
   BRIDGE_FETCH_BASE_DELAY_MS,
+  SHEET_CACHE_FRESH_MS,
 } from '../src/features/sheetSync/bridgeRetry.js';
 
 describe('F-304 bridge retry helpers', () => {
@@ -37,5 +39,12 @@ describe('F-304 bridge retry helpers', () => {
     assert.equal(localStoreHasUsableSheetCache({ departments: [{ tasks: [{ id: 't' }] }] }), true);
     assert.equal(localStoreHasUsableSheetCache({ departments: [{ staff: [], tasks: [] }] }), false);
     assert.equal(localStoreHasUsableSheetCache(null), false);
+  });
+
+  it('TC-F304-48: cloud meta fresh trong cửa sổ TTL', () => {
+    const now = Date.parse('2026-11-29T12:00:00.000Z');
+    assert.equal(isCloudMetaFresh('2026-11-29T11:50:00.000Z', SHEET_CACHE_FRESH_MS, now), true);
+    assert.equal(isCloudMetaFresh('2026-11-29T11:00:00.000Z', SHEET_CACHE_FRESH_MS, now), false);
+    assert.equal(isCloudMetaFresh('', SHEET_CACHE_FRESH_MS, now), false);
   });
 });
