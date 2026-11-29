@@ -2,7 +2,7 @@
 
 ## Tổng quan
 
-`roomTable`: cột = bác sĩ tuần; hàng 1 = shortName; hàng 2 = **BP chính**; hàng 3 = **BP hỗ trợ**. `placeWards`: gate task BP → lượt 1 primary → lượt 2 deputy nếu chưa phủ; cảnh báo gộp nhiều phòng; HV/Hỗ trợ đổ bình thường nhưng không warn.
+`roomTable`: cột = bác sĩ tuần; hàng 1 = shortName; hàng 2 = **BP chính**; hàng 3 = **BP hỗ trợ**. `placeWards`: gate task BP → lượt 1 đổ **theo từng cột** BP chính (độc lập) → lượt 2 BP hỗ trợ nếu phòng chưa ai nhận; cảnh báo gộp; HV/Hỗ trợ đổ bình thường nhưng không warn. RT mặc định không khóa BP.
 
 ## Thành phần
 

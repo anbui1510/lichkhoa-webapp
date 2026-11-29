@@ -284,9 +284,35 @@ function splitRoomTokens(cell) {
 }
 
 /**
- * Đọc bảng doctor-first theo quy tắc BP chính / BP hỗ trợ:
- * - Hàng BP chính: BS cột là primary của từng phòng trong ô
- * - Hàng BP hỗ trợ: BS cột là deputy (lượt 2 khi chính không xếp được)
+ * Mỗi cột BS → phòng trên BP chính / BP hỗ trợ (đổ độc lập theo cột).
+ * @returns {{ doctor: string, primaryRooms: string[], supportRooms: string[], col: number }[]}
+ */
+export function roomColumnAssignments(roomTable) {
+  if (!roomTable?.matrix?.length) return [];
+  const normalized = isDoctorFirstRoomTable(roomTable)
+    ? roomTable
+    : migrateToDoctorFirstRoomTable(roomTable);
+  const matrix = normalized.matrix || [];
+  const doctorRow = matrix[0] || [];
+  const chinhRow = matrix[1] || [];
+  const supportRow = matrix[2] || [];
+  const width = Math.max(doctorRow.length, chinhRow.length, supportRow.length, 0);
+  const out = [];
+  for (let col = 0; col < width; col += 1) {
+    const doctor = String(doctorRow[col] || '').trim();
+    if (!doctor) continue;
+    out.push({
+      doctor,
+      primaryRooms: splitRoomTokens(chinhRow[col]),
+      supportRooms: splitRoomTokens(supportRow[col]),
+      col,
+    });
+  }
+  return out;
+}
+
+/**
+ * Đọc bảng doctor-first theo quy tắc BP chính / BP hỗ trợ (gom theo phòng — cảnh báo / legacy).
  * @returns {{ room: string, primary: string, deputies: string[], col: number }[]}
  */
 export function roomDutiesOf(roomTable) {
@@ -419,8 +445,7 @@ export function liveRoomShortageMessages({
 }) {
   const wardTask = asArray(taskList).find(isWardAlertTask);
   if (!wardTask || !taskAlerts(wardTask)) return [];
-  const duties = roomDutiesOf(roomTable);
-  if (!duties.length) return [];
+  if (!roomColumnAssignments(roomTable).length) return [];
   const dayList = asArray(days);
   const sessionIds = asArray(sessions).filter(Boolean);
   const weekdaySessions = sessionIds.filter((id) => id === 'S' || id === 'C');
@@ -441,15 +466,23 @@ export function liveRoomShortageMessages({
 
   const extras = { monthGrid, monthRoles, cathGrid, cathRoles, days: dayList };
   const missBuckets = new Map();
+  const columns = roomColumnAssignments(roomTable);
+  const primaryRoomsByName = new Map();
+  columns.forEach(({ doctor, primaryRooms }) => {
+    primaryRooms.forEach((room) => {
+      const list = primaryRoomsByName.get(room) || [];
+      list.push(doctor);
+      primaryRoomsByName.set(room, list);
+    });
+  });
 
-  duties.forEach(({ room, primary, deputies }) => {
-    if (!room) return;
-    const primaryPeople = matchStaffNames(primary, staffList);
-    const deputyPeople = (deputies || [])
-      .flatMap((name) => matchStaffNames(name, staffList))
-      .filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
-    if (!primaryPeople.length && !deputyPeople.length) return;
-    if (![...primaryPeople, ...deputyPeople].some((person) => isCoreWardDoctor(person))) return;
+  [...primaryRoomsByName.keys()].forEach((room) => {
+    const primaryPeople = (primaryRoomsByName.get(room) || [])
+      .flatMap((name) => matchStaffNames(name, staffList));
+    const supportPeople = columns
+      .filter((col) => col.supportRooms.includes(room))
+      .flatMap((col) => matchStaffNames(col.doctor, staffList));
+    if (![...primaryPeople, ...supportPeople].some((person) => isCoreWardDoctor(person))) return;
 
     slotsByDay.forEach((useSessions, dayIndex) => {
       const day = dayList[dayIndex];
@@ -461,11 +494,10 @@ export function liveRoomShortageMessages({
           && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
         if (primaryOk) return false;
-        const supportOk = deputyPeople.some((person) => (
+        return !supportPeople.some((person) => (
           hasBpTaskOwners(person, wardTask)
           && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
-        return !supportOk;
       });
       if (!missed.length) return;
       const key = `${dayIndex}|${missed.join(',')}`;
@@ -476,7 +508,7 @@ export function liveRoomShortageMessages({
         tried: new Set(),
       };
       if (!bucket.rooms.includes(room)) bucket.rooms.push(room);
-      [...primaryPeople, ...deputyPeople]
+      [...primaryPeople, ...supportPeople]
         .filter((person) => isCoreWardDoctor(person))
         .forEach((person) => bucket.tried.add(person.shortName));
       missBuckets.set(key, bucket);

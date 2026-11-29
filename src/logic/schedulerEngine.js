@@ -23,6 +23,7 @@ import { orderCellText, splitTaskCodes } from './cellOrder.js';
 import { leaveCovers } from './leaveRepeat.js';
 import { dutyPins, dutyScheduleTask, pinHoldWarning, pinOwnerWarning } from './staffDuties.js';
 import { isCoreWardDoctor, traineeCovers } from './traineePeriod.js';
+import { roomColumnAssignments, roomDutiesOf, roomPairsFromDuties } from './roomDuty.js';
 import { taskAlerts } from './taskAlert.js';
 import {
   monthRoleUsesCathRow,
@@ -31,7 +32,6 @@ import {
   scrubCathTokensFromWeekGrid,
 } from './cathSchedule.js';
 import { showsBelow, showsOnWeek } from './taskDisplay.js';
-import { roomDutiesOf, roomPairsFromDuties } from './roomDuty.js';
 
 export const HOLIDAY_DICTIONARY = {
   '1/1': 'Tết Dương lịch',
@@ -670,6 +670,14 @@ export function generateWeeklySchedule({
       Boolean(person) && hasBpTask(person) && personFree(person, day, session)
     );
 
+    const cellHasRoom = (person, day, session, room) => (
+      hasToken(read(person, day, session), room, taskList)
+    );
+
+    const anyoneHas = (day, session, room) => (
+      asArray(staffList).some((person) => cellHasRoom(person, day, session, room))
+    );
+
     // Gộp thiếu nhiều phòng cùng buổi → một cảnh báo «Thiếu BP b2, b3, …».
     const missBuckets = new Map();
     const noteMiss = (day, sessionsMissed, room, triedNames) => {
@@ -687,46 +695,61 @@ export function generateWeeklySchedule({
       missBuckets.set(key, bucket);
     };
 
-    const duties = roomDutiesOf(roomTable);
-    duties.forEach(({ room, primary, deputies }) => {
-      if (!room) return;
-      const primaryPeople = matchStaff(primary, staffList);
-      const deputyPeople = (deputies || [])
-        .flatMap((name) => matchStaff(name, staffList))
-        .filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
+    const columns = roomColumnAssignments(roomTable);
+    // Phòng chỉ có trên BP hỗ trợ, không ai ghi BP chính.
+    roomDutiesOf(roomTable).forEach((duty) => {
+      if (duty.room && !duty.primary) reportRoom(`Bệnh phòng ${duty.room}: chưa có BS chính.`);
+    });
 
-      if (!primary || !primaryPeople.length) {
-        reportRoom(`Bệnh phòng ${room}: chưa có BS chính.`);
-      }
-      if (!primaryPeople.length && !deputyPeople.length) return;
+    // Lượt 1 — mỗi cột BP chính đổ độc lập (AN có cc vẫn đổ dù TRANG cũng có cc).
+    columns.forEach(({ doctor, primaryRooms }) => {
+      if (!primaryRooms.length) return;
+      const person = matchStaff(doctor, staffList)[0];
+      if (!person) return;
+      slotsByDay.forEach((useSessions, day) => {
+        useSessions.forEach((session) => {
+          if (!canTakeWard(person, day, session)) return;
+          primaryRooms.forEach((room) => {
+            put(person, day, session, room);
+          });
+        });
+      });
+    });
 
-      // HV/Hỗ trợ (position) vẫn đổ BP nhưng không phát cảnh báo thiếu cho nhóm này.
-      const warnEligible = [...primaryPeople, ...deputyPeople].some((person) => isCoreWardDoctor(person));
+    // Lượt 2 — phòng chưa ai nhận → thử cột BP hỗ trợ; rồi cảnh báo (trừ HV-only).
+    const primaryRoomsByName = new Map();
+    columns.forEach(({ doctor, primaryRooms }) => {
+      primaryRooms.forEach((room) => {
+        const list = primaryRoomsByName.get(room) || [];
+        list.push(doctor);
+        primaryRoomsByName.set(room, list);
+      });
+    });
+
+    [...primaryRoomsByName.keys()].forEach((room) => {
+      const primaryDoctors = primaryRoomsByName.get(room) || [];
+      const primaryPeople = primaryDoctors.flatMap((name) => matchStaff(name, staffList));
+      const supportPeople = columns
+        .filter((col) => col.supportRooms.includes(room))
+        .flatMap((col) => matchStaff(col.doctor, staffList));
+      const warnEligible = [...primaryPeople, ...supportPeople].some((person) => isCoreWardDoctor(person));
 
       slotsByDay.forEach((useSessions, day) => {
         const sessionMiss = [];
         useSessions.forEach((session) => {
-          // Lượt 1 — BP chính: có task BP + không bị khóa → đổ; khóa/không task → chưa cảnh báo.
-          let covered = false;
-          for (const person of primaryPeople) {
+          if (anyoneHas(day, session, room)) return;
+          let filled = false;
+          for (const person of supportPeople) {
             if (!canTakeWard(person, day, session)) continue;
-            put(person, day, session, room);
-            covered = true;
-            break;
+            if (put(person, day, session, room)) {
+              filled = true;
+              break;
+            }
           }
-          if (covered) return;
-
-          // Lượt 2 — BP hỗ trợ: có task BP + free → đổ; không task / bị chặn → thiếu.
-          for (const person of deputyPeople) {
-            if (!canTakeWard(person, day, session)) continue;
-            put(person, day, session, room);
-            covered = true;
-            break;
-          }
-          if (!covered) sessionMiss.push(session);
+          if (!filled) sessionMiss.push(session);
         });
         if (!sessionMiss.length || !warnEligible) return;
-        const tried = [...primaryPeople, ...deputyPeople]
+        const tried = [...primaryPeople, ...supportPeople]
           .filter((person) => isCoreWardDoctor(person))
           .map((person) => person.shortName);
         noteMiss(day, sessionMiss, room, tried);

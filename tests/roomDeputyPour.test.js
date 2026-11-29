@@ -78,10 +78,10 @@ test('TC-F211-13: Trang bị khóa BP → Thịnh nhận cc (hỗ trợ)', () =>
   assert.ok(!(roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)));
 });
 
-test('TC-F211-13b: Chính free → chỉ chính nhận cc (hỗ trợ không đổ khi đã phủ)', () => {
+test('TC-F211-13b: hai cột cùng ghi cc trên BP chính → cả hai nhận cc (đổ theo cột)', () => {
   const staffList = [
     { id: 'd1', shortName: 'TRANG', title: 'BS CK1', position: 'BS Cột 2' },
-    { id: 'd2', shortName: 'THỊNH', title: 'BS CK1', position: 'BS Cột 2' },
+    { id: 'd2', shortName: 'AN', title: 'Học viên', position: 'Hỗ trợ' },
   ];
   const taskList = [
     {
@@ -98,9 +98,9 @@ test('TC-F211-13b: Chính free → chỉ chính nhận cc (hỗ trợ không đ�
   const roomTable = {
     labels: ['BS', 'BP chính', 'BP hỗ trợ'],
     matrix: [
-      ['THỊNH', 'TRANG'],
-      ['b6', 'cc'],
-      ['cc', ''],
+      ['TRANG', 'AN'],
+      ['cc', 'cc'],
+      ['', ''],
     ],
   };
   const { grid, roomWarnings } = generateWeeklySchedule({
@@ -112,11 +112,72 @@ test('TC-F211-13b: Chính free → chỉ chính nhận cc (hỗ trợ không đ�
     monthGrid: {},
   });
   assert.match(String(grid.TRANG?.[0]?.S || ''), /\bcc\b/i);
-  assert.doesNotMatch(String(grid.THỊNH?.[0]?.S || ''), /\bcc\b/i);
+  assert.match(String(grid.AN?.[0]?.S || ''), /\bcc\b/i);
   assert.ok(!(roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)));
 });
 
-test('TC-F211-03b: chính free → hỗ trợ không đổ; chỉ chính nhận phòng', () => {
+test('TC-F211-03b: RT không khóa BP → HV vẫn nhận phòng trên BP chính', () => {
+  const hv = { id: 'h1', shortName: 'HƯNG', title: 'Học viên', position: 'Hỗ trợ' };
+  const taskList = [
+    {
+      id: 'rt',
+      code: 'RT',
+      name: 'Ra Trực',
+      category: 'THUONG_TRUC',
+      blocker: true,
+      locks: [],
+      dutyRole: 'ra_truc',
+      fixedDays: [0, 1],
+      fixedSlots: [
+        { day: 0, session: 'S' },
+        { day: 0, session: 'C' },
+        { day: 1, session: 'S' },
+      ],
+      owners: ['h1'],
+      warn: true,
+    },
+    {
+      id: 'bp',
+      code: 'BP',
+      name: 'Bệnh phòng',
+      category: 'PHONG_KHAM',
+      locks: [],
+      fixedDays: [0, 1],
+      fixedSlots: [
+        { day: 0, session: 'S' },
+        { day: 0, session: 'C' },
+        { day: 1, session: 'S' },
+      ],
+      warn: true,
+    },
+  ];
+  const roomTable = {
+    labels: ['BS', 'BP chính', 'BP hỗ trợ'],
+    matrix: [
+      ['HƯNG'],
+      ['b2, b5'],
+      [''],
+    ],
+  };
+  const { grid, roomWarnings } = generateWeeklySchedule({
+    startDate: '2026-11-30',
+    staffList: [hv],
+    taskList,
+    roomTable,
+    monthRoles: [],
+    monthGrid: {},
+  });
+  assert.match(String(grid.HƯNG?.[0]?.S || ''), /\bb2\b/i);
+  assert.match(String(grid.HƯNG?.[0]?.S || ''), /\bb5\b/i);
+  assert.match(String(grid.HƯNG?.[0]?.S || ''), /\bRT\b/i);
+  assert.match(String(grid.HƯNG?.[1]?.S || ''), /\bb2\b/i);
+  assert.equal(
+    (roomWarnings || []).filter((w) => /không xếp/i.test(w)).length,
+    0,
+  );
+});
+
+test('TC-F211-03c: chính free trên BP chính → hỗ trợ (hàng 3) không đổ khi phòng đã có', () => {
   const core = { id: 'c1', shortName: 'TRANG', title: 'BS CK1', position: 'BS Cột 2' };
   const support = { id: 's1', shortName: 'AN', title: 'Hỗ trợ', position: 'Hỗ trợ' };
   const taskList = [

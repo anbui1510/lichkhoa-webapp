@@ -32,9 +32,9 @@ Bảng Phân công bệnh phòng (doctor-first) + Auto tuần đổ BP theo task
 | BR-211-01b | Staff có StudyFrom–StudyTo | Chỉ hiện cột BS khi tuần chứa khoảng ngày (`traineeOnWeek`) |
 | BR-211-02 | Phòng có tên, thiếu BS trên BP chính | Cảnh báo «chưa có BS chính» |
 | BR-211-08 | Không có task BP (không nằm `owners` khi task đã gán owners) | Không đổ phòng cho người đó |
-| BR-211-03 | Lượt 1 — hàng **BP chính** | Có tên phòng + có task BP + không bị khóa → đổ tên phòng lên lịch tuần |
-| BR-211-03b | Lượt 1 bị khóa (SN/RO/SAPK/…) hoặc không task BP | Không đổ; **chưa** cảnh báo |
-| BR-211-03c | Lượt 2 — hàng **BP hỗ trợ** (khi lượt 1 chưa phủ) | Có task BP + free → đổ; có task nhưng bị chặn / không có task BP → thiếu |
+| BR-211-03 | Lượt 1 — hàng **BP chính** theo **từng cột** | BS cột có tên phòng + có task BP + không bị khóa (RT **không** khóa BP trừ khi task RT ghi `locks` chứa bp) → đổ phòng của cột đó; nhiều cột cùng phòng → mỗi BS vẫn nhận độc lập |
+| BR-211-03b | Lượt 1 bị khóa (SN/RO/SAPK/T2… có locks bp) hoặc không task BP | Không đổ cột đó; **chưa** cảnh báo |
+| BR-211-03c | Lượt 2 — hàng **BP hỗ trợ** (khi phòng chưa ai nhận) | Có task BP + free → đổ; có task nhưng bị chặn / không có task BP → thiếu |
 | BR-211-04 | Cả 2 lượt không ai nhận được | Cảnh báo thiếu (chỉ khi duty có BS chính khoa); gộp nhiều phòng: `Bệnh phòng b2, b3, b4, b9: không xếp…` → short `Thiếu BP b2, b3, b4, b9` |
 | BR-211-04b | Lưới tuần sửa tay | `liveRoomShortageMessages` cùng quy tắc 2 lượt + gộp + không warn HV-only |
 | BR-211-05 | Auto tuần | BR-201-01…06 giữ nguyên trừ phòng (FR5) |
