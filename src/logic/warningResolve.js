@@ -4,6 +4,7 @@ import { leaveCovers } from './leaveRepeat.js';
 import { sessionLabel } from './monthSchedule.js';
 import { dutyPins, dutyScheduleTask } from './staffDuties.js';
 import { alertMuted } from './taskAlert.js';
+import { isCoreWardDoctor } from './traineePeriod.js';
 
 const SESSION_ID = { Sáng: 'S', Trưa: 'R', Chiều: 'C', Tối: 'T' };
 const DAY_NAME = '(?:T[2-7]|CN)';
@@ -47,16 +48,24 @@ function anyoneHas(grid, staffList, dayIndex, session, code, taskList) {
   return (staffList || []).some(person => hasToken(grid?.[person.shortName]?.[dayIndex]?.[session], code, taskList));
 }
 
+/** Phòng đã có trên ô BS khoa — HV/Hỗ trợ không đủ để hết Thiếu BP (BR-211-20). */
+function coreHasRoom(grid, staffList, dayIndex, session, room, taskList) {
+  return (staffList || []).some((person) => (
+    isCoreWardDoctor(person)
+    && hasToken(grid?.[person.shortName]?.[dayIndex]?.[session], room, taskList)
+  ));
+}
+
 function roomParts(value) {
   return String(value || '').split(/[,;\n|/]+/).map(part => part.trim()).filter(Boolean);
 }
 
-/** Rooms in a ward warning that still do not appear on any doctor for that slot. */
+/** Rooms in a ward warning that still lack a core doctor for that slot. */
 function missingRooms(grid, staffList, dayIndex, sessionIds, rooms, taskList) {
   const names = roomParts(rooms);
   const ids = (sessionIds || []).filter(Boolean);
   if (dayIndex < 0 || !ids.length) return names;
-  return names.filter(room => !ids.some(session => anyoneHas(grid, staffList, dayIndex, session, room, taskList)));
+  return names.filter((room) => !ids.some((session) => coreHasRoom(grid, staffList, dayIndex, session, room, taskList)));
 }
 
 function leaveCodes(requested) {

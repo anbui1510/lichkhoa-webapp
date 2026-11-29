@@ -41,6 +41,7 @@ Bảng Phân công bệnh phòng (doctor-first) + Auto tuần đổ BP theo task
 | BR-211-06 | Warning “chưa chọn Trách nhiệm” nhưng task đã trên grid | Lọc bỏ (OQ-1 subset) |
 | BR-211-07 | Staff hiện trên Lịch tuần | Đổ `shortName` lên hàng đầu; giữ tên phòng theo cột |
 | BR-211-20 | position/title = Hỗ trợ / Học viên | Vẫn đổ BP nếu ô có tên phòng + có task BP; **không** cảnh báo thiếu cho duty chỉ gồm nhóm này |
+| BR-211-20c | HV/Hỗ trợ đã có tên phòng trên lưới (vd. AN=`cc`) nhưng BS khoa (BP chính/hỗ trợ) bị khóa | Vẫn **Thiếu BP** — HV có phòng **không** đủ phủ cảnh báo; chỉ BS khoa (`isCoreWardDoctor`) mới hết thiếu |
 
 ## Test cases
 
@@ -68,6 +69,7 @@ Bảng Phân công bệnh phòng (doctor-first) + Auto tuần đổ BP theo task
 | TC-F211-19 | TT display=lower | Không đổ hỗ trợ khi hỗ trợ bị khóa |
 | TC-F211-20 | HV trên BP chính có b2 | Đổ b2; **không** roomWarnings / live thiếu |
 | TC-F211-20b | BS Cột free trên BP chính | Không cảnh báo thiếu |
+| TC-F211-20c | Trang SAPK + Thịnh TT + AN(HV) có cc | Vẫn roomWarnings / live `Thiếu BP cc` |
 | TC-F211-21 | Nhiều phòng thiếu cùng buổi | Một message gộp `Bệnh phòng b2, b3, b4` |
 
 ## Tiêu chí hoàn thành

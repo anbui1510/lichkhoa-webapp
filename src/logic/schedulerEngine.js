@@ -674,8 +674,11 @@ export function generateWeeklySchedule({
       hasToken(read(person, day, session), room, taskList)
     );
 
-    const anyoneHas = (day, session, room) => (
-      asArray(staffList).some((person) => cellHasRoom(person, day, session, room))
+    /** Chỉ BS khoa (không HV/Hỗ trợ) — phủ cảnh báo Thiếu BP / lượt 2. */
+    const coreHasRoom = (day, session, room) => (
+      asArray(staffList).some((person) => (
+        isCoreWardDoctor(person) && cellHasRoom(person, day, session, room)
+      ))
     );
 
     // Gộp thiếu nhiều phòng cùng buổi → một cảnh báo «Thiếu BP b2, b3, …».
@@ -737,16 +740,14 @@ export function generateWeeklySchedule({
       slotsByDay.forEach((useSessions, day) => {
         const sessionMiss = [];
         useSessions.forEach((session) => {
-          if (anyoneHas(day, session, room)) return;
-          let filled = false;
+          // HV/Hỗ trợ có phòng không đủ phủ — vẫn thử BP hỗ trợ + cảnh báo BS khoa.
+          if (coreHasRoom(day, session, room)) return;
           for (const person of supportPeople) {
             if (!canTakeWard(person, day, session)) continue;
-            if (put(person, day, session, room)) {
-              filled = true;
-              break;
-            }
+            if (!put(person, day, session, room)) continue;
+            if (coreHasRoom(day, session, room)) break;
           }
-          if (!filled) sessionMiss.push(session);
+          if (!coreHasRoom(day, session, room)) sessionMiss.push(session);
         });
         if (!sessionMiss.length || !warnEligible) return;
         const tried = [...primaryPeople, ...supportPeople]
