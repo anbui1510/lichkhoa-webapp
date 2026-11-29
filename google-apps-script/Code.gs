@@ -493,7 +493,8 @@ function resolveActor_(email, staff) {
     staffId: s.id,
     access: {
       week: s.access_week || 'edit',
-      month: s.access_month || 'view',
+      // F-215: mặc định edit để member push LichThang; app gate Public + monthLockAt.
+      month: s.access_month || 'edit',
       leave: s.access_leave || 'edit',
       study: s.access_study || 'view',
       calendar: s.access_calendar || 'view',

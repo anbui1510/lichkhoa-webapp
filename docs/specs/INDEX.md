@@ -18,6 +18,7 @@ Cập nhật khi thêm feature mới. Mã `F-1xx` = API/tài khoản, `F-2xx` = 
 | F-212 | week-publish | Draft/Public/Unpublish tuần; User mask draft | implemented | [features/F-212-week-publish](./features/F-212-week-publish/) |
 | F-213 | week-grid-p0 | Lưới P0 (audit + room drag-swap) | implemented | [features/F-213-week-grid-p0](./features/F-213-week-grid-p0/) |
 | F-214 | leave-lock-window | Cửa sổ khóa nghỉ + User ghi SoT (Epic 4.1/4.2/4.5 nền) | implemented | [features/F-214-leave-lock-window](./features/F-214-leave-lock-window/) |
+| F-215 | month-publish-edit | Public/khóa tháng + User sửa ô trong cửa sổ (Epic 4.3) | implemented | [features/F-215-month-publish-edit](./features/F-215-month-publish-edit/) |
 | F-217 | staff-support-week-visibility | HV/hỗ trợ: khoảng ngày + ShowInLichTuan | implemented | [features/F-217-staff-support-week-visibility](./features/F-217-staff-support-week-visibility/) |
 | F-218 | task-editor-sheet-persist | Quản lý Task: Hiển thị + mọi field editor lên Sheet | implemented | [features/F-218-task-editor-sheet-persist](./features/F-218-task-editor-sheet-persist/) |
 | F-301 | access-control | Phân quyền tab theo staff/member | implemented | [features/F-301-access-control](./features/F-301-access-control/) |
@@ -30,7 +31,7 @@ Deploy: [DEPLOY-MULTI-KHOA.md](../DEPLOY-MULTI-KHOA.md) · [DEPLOY-GOOGLE-SHEETS
 
 ## Feature tiếp theo (gợi ý)
 
-- F-215: User đổi lịch tháng trong cửa sổ (Epic 4.3) + gate `monthLockAt`
 - F-216: User đăng ký lịch học Template Nội (Epic 4.4)
+- F-219: Audit tab + snapshot khôi phục tháng (Epic 5)
 - F-202: export PDF/Excel lịch
 - F-302: liên kết tài khoản ↔ bác sĩ local (`findLinkedStaff`) — song song roster F-105

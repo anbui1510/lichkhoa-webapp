@@ -17,7 +17,8 @@ export const ACCESS_LEVELS = [
 
 export const MEMBER_DEFAULT = {
   week: 'edit',
-  month: 'view',
+  // F-215: mặc định edit để F-304 push LichThang; client vẫn gate bằng Public + monthLockAt.
+  month: 'edit',
   leave: 'edit',
   study: 'view',
   calendar: 'view',

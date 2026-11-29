@@ -134,6 +134,9 @@ export function SheetToolbar({
   onPublishWeek,
   onUnpublishWeek,
   weekPublished = true,
+  onPublishMonth,
+  onUnpublishMonth,
+  monthPublished = true,
   onDownload,
   locked = false,
   groupFilter = null,
@@ -364,6 +367,34 @@ export function SheetToolbar({
             title="Unpublish — ẩn tuần với User, sửa lại rồi Publish"
             aria-label="Unpublish tuần"
             onClick={onUnpublishWeek}
+          >
+            Unpublish
+          </button>
+          <span className="tb-sep" />
+        </>
+      )}
+      {onPublishMonth && !monthPublished && (
+        <>
+          <button
+            type="button"
+            className="tb-btn tb-publish"
+            title="Publish tháng — User được xem và sửa đến hạn khóa"
+            aria-label="Publish tháng"
+            onClick={onPublishMonth}
+          >
+            Publish
+          </button>
+          <span className="tb-sep" />
+        </>
+      )}
+      {onUnpublishMonth && monthPublished && (
+        <>
+          <button
+            type="button"
+            className="tb-btn tb-unpublish"
+            title="Unpublish tháng — ẩn với User, sửa lại rồi Publish"
+            aria-label="Unpublish tháng"
+            onClick={onUnpublishMonth}
           >
             Unpublish
           </button>

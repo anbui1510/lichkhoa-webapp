@@ -29,6 +29,9 @@ export function importMonthRows(rows) {
       if (key === 'monthColumnOrder') bucket.monthColumnOrder = parseJsonArrayCell(row.value, null);
       if (key === 'monthColumnTitles') bucket.monthColumnTitles = parseJsonCell(row.value, {});
       if (key === 'monthRoles') bucket.monthRoles = parseJsonArrayCell(row.value, []);
+      if (key === 'monthPublishStatus') bucket.monthPublishStatus = String(row.value || '').trim();
+      if (key === 'monthPublishByKey') bucket.monthPublishByKey = parseJsonCell(row.value, {});
+      if (key === 'monthAuditLog') bucket.monthAuditLog = parseJsonArrayCell(row.value, []);
     }
   });
 
@@ -47,6 +50,15 @@ export function applyMonthToSheet(workbookSheet, monthData) {
       asArray(monthData.monthRoles).length ? asArray(monthData.monthRoles) : asArray(workbookSheet.monthRoles),
       { ...(workbookSheet.monthGrid || {}), ...(monthData.monthGrid || {}) },
     ),
+    ...(monthData.monthPublishStatus
+      ? { monthPublishStatus: monthData.monthPublishStatus }
+      : {}),
+    ...(monthData.monthPublishByKey && typeof monthData.monthPublishByKey === 'object'
+      ? { monthPublishByKey: { ...(workbookSheet.monthPublishByKey || {}), ...monthData.monthPublishByKey } }
+      : {}),
+    ...(Array.isArray(monthData.monthAuditLog)
+      ? { monthAuditLog: monthData.monthAuditLog }
+      : {}),
   };
 }
 
@@ -91,6 +103,36 @@ export function exportMonthRows(deptSheets) {
         field: 'meta',
         key: 'monthRoles',
         value: JSON.stringify(sh.monthRoles),
+      });
+    }
+    if (sh.monthPublishStatus) {
+      rows.push({
+        recordType: 'meta',
+        sheetId: sh.id,
+        monthKey: sh.monthKey || '',
+        field: 'meta',
+        key: 'monthPublishStatus',
+        value: sh.monthPublishStatus,
+      });
+    }
+    if (sh.monthPublishByKey && Object.keys(sh.monthPublishByKey).length) {
+      rows.push({
+        recordType: 'meta',
+        sheetId: sh.id,
+        monthKey: sh.monthKey || '',
+        field: 'meta',
+        key: 'monthPublishByKey',
+        value: JSON.stringify(sh.monthPublishByKey),
+      });
+    }
+    if (Array.isArray(sh.monthAuditLog) && sh.monthAuditLog.length) {
+      rows.push({
+        recordType: 'meta',
+        sheetId: sh.id,
+        monthKey: sh.monthKey || '',
+        field: 'meta',
+        key: 'monthAuditLog',
+        value: JSON.stringify(sh.monthAuditLog),
       });
     }
     Object.entries(sh.monthGrid || {}).forEach(([key, value]) => {
