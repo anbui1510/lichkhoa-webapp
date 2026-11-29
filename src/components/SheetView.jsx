@@ -336,6 +336,7 @@ export function SheetView({
   weekMasked = false,
   monthMasked = false,
   monthEditAllowed = false,
+  onOpenMonthAudit,
   actor,
   leaveLockBanner = null,
   monthLockBanner = null,
@@ -1222,6 +1223,16 @@ export function SheetView({
                       busy={leaveLockBusy}
                       onSave={onSaveLeaveLock}
                     />
+                  )}
+                  {activePlan === 'month' && canManagePublish && onOpenMonthAudit && (
+                    <button
+                      type="button"
+                      className="plan-menu-item"
+                      onClick={onOpenMonthAudit}
+                      title="Nhật ký và khôi phục phiên bản tháng"
+                    >
+                      Nhật ký
+                    </button>
                   )}
                 </>
               )}
