@@ -1,9 +1,9 @@
 import { asArray } from './sheetStore/tableUtils.js';
-import { splitTaskCodes } from './cellOrder';
-import { leaveCovers } from './leaveRepeat';
-import { sessionLabel } from './monthSchedule';
-import { dutyPins, dutyScheduleTask } from './staffDuties';
-import { alertMuted } from './taskAlert';
+import { splitTaskCodes } from './cellOrder.js';
+import { leaveCovers } from './leaveRepeat.js';
+import { sessionLabel } from './monthSchedule.js';
+import { dutyPins, dutyScheduleTask } from './staffDuties.js';
+import { alertMuted } from './taskAlert.js';
 
 const SESSION_ID = { Sáng: 'S', Trưa: 'R', Chiều: 'C', Tối: 'T' };
 const DAY_NAME = '(?:T[2-7]|CN)';
@@ -171,6 +171,25 @@ export function warningStillApplies(message, ctx) {
     return missingRooms(grid, staffList, dayIndex, ids, room, taskList).length > 0;
   }
 
+  const roomUnplaced = text.match(new RegExp(
+    `^Bệnh phòng (.+?): không xếp được (${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`
+  ));
+  if (roomUnplaced) {
+    const [, room, dayName, dateStr] = roomUnplaced;
+    const dayIndex = dayIndexOf(days, dayName, dateStr);
+    if (dayIndex < 0) return true;
+    const multi = text.match(/\(([^)]*)\)/);
+    const ids = [];
+    if (multi) {
+      if (/Sáng/.test(multi[1])) ids.push('S');
+      if (/Trưa/.test(multi[1])) ids.push('R');
+      if (/Chiều/.test(multi[1])) ids.push('C');
+      if (/Tối/.test(multi[1])) ids.push('T');
+    }
+    const useIds = ids.length ? ids : (sessions?.length ? sessions : ['S', 'C']);
+    return missingRooms(grid, staffList, dayIndex, useIds, room, taskList).length > 0;
+  }
+
   return true;
 }
 
@@ -180,6 +199,22 @@ export function pruneResolvedAlerts(messages, ctx) {
 
 export function sameAlerts(left, right) {
   return asArray(left).join('\n') === asArray(right).join('\n');
+}
+
+function sessionIdsMentioned(text) {
+  const raw = String(text || '');
+  const paren = raw.match(/\(([^)]*(?:Sáng|Trưa|Chiều|Tối)[^)]*)\)/);
+  if (paren) {
+    const ids = [];
+    if (/Sáng/.test(paren[1])) ids.push('S');
+    if (/Trưa/.test(paren[1])) ids.push('R');
+    if (/Chiều/.test(paren[1])) ids.push('C');
+    if (/Tối/.test(paren[1])) ids.push('T');
+    return ids;
+  }
+  const one = raw.match(new RegExp(`${DAY_NAME} \\d{1,2}\\/\\d{1,2} (Sáng|Trưa|Chiều|Tối)`));
+  if (one && SESSION_ID[one[1]]) return [SESSION_ID[one[1]]];
+  return [];
 }
 
 function locateAlert(message, days) {
@@ -193,9 +228,24 @@ function locateAlert(message, days) {
   }
   const dayOnly = text.match(new RegExp(`(${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`));
   if (dayOnly) {
-    return { dayIndex: dayIndexOf(days, dayOnly[1], dayOnly[2]), sessionId: null };
+    const ids = sessionIdsMentioned(text);
+    return {
+      dayIndex: dayIndexOf(days, dayOnly[1], dayOnly[2]),
+      sessionId: ids.length === 1 ? ids[0] : null
+    };
   }
   return null;
+}
+
+function locateAlertSlots(message, days) {
+  const text = String(message || '');
+  const dayHit = text.match(new RegExp(`(${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`));
+  if (!dayHit) return [];
+  const dayIndex = dayIndexOf(days, dayHit[1], dayHit[2]);
+  if (dayIndex < 0) return [];
+  const ids = sessionIdsMentioned(text);
+  if (ids.length) return ids.map((sessionId) => ({ dayIndex, sessionId }));
+  return [{ dayIndex, sessionId: null }];
 }
 
 function taskByCode(code, taskList) {
@@ -308,15 +358,34 @@ export function shortMissingLabel(message, ctx = {}) {
   }
   const lock = text.match(new RegExp(`^(.+?) khóa (.+?) (${DAY_NAME}) `));
   if (lock) return `${lock[1]} khóa ${lock[2]}`;
+  const roomShortage = text.match(/^Bệnh phòng (.+?): không xếp được/);
+  if (roomShortage) {
+    const names = roomParts(roomShortage[1]);
+    return names.length ? `Thiếu BP ${names.join(', ')}` : '';
+  }
   const room = text.match(/^Bệnh phòng (.+?):/);
   if (room) {
     const names = roomParts(room[1]);
     const found = locateAlert(text, days);
-    const ids = found?.sessionId ? [found.sessionId] : ['S', 'C'];
+    // «(Sáng, Chiều)» không khớp 1 session — dùng S+C
+    let ids = ['S', 'C'];
+    if (found?.sessionId) ids = [found.sessionId];
+    else {
+      const multi = text.match(/\(([^)]*(?:Sáng|Chiều|Trưa|Tối)[^)]*)\)/);
+      if (multi) {
+        const picked = [];
+        if (/Sáng/.test(multi[1])) picked.push('S');
+        if (/Trưa/.test(multi[1])) picked.push('R');
+        if (/Chiều/.test(multi[1])) picked.push('C');
+        if (/Tối/.test(multi[1])) picked.push('T');
+        if (picked.length) ids = picked;
+      }
+    }
     const missing = found && found.dayIndex >= 0
       ? missingRooms(ctx.grid, ctx.staffList, found.dayIndex, ids, names.join(','), ctx.taskList)
       : names;
-    return missing.length ? `Thiếu BP ${missing.join(', ')}` : '';
+    // Không ẩn cảnh báo khi parse session lệch — vẫn hiện tên phòng.
+    return `Thiếu BP ${(missing.length ? missing : names).join(', ')}`;
   }
   const study = text.match(new RegExp(
     `^Không xếp được lịch (?:học|dạy) "(.+?)" (${DAY_NAME}) (\\d{1,2}\\/\\d{1,2}) (Sáng|Trưa|Chiều|Tối):`
@@ -379,17 +448,23 @@ export function buildSessionAlertRow(messages, {
     const text = String(message || '').trim();
     const label = shortMissingLabel(text, ctx);
     if (!label) return;
-    const found = locateAlert(text, days);
-    let col = noteCol;
-    if (found && found.dayIndex >= 0 && sessions?.length) {
-      const sessionIndex = found.sessionId ? sessions.indexOf(found.sessionId) : 0;
-      const useIndex = sessionIndex >= 0 ? sessionIndex : 0;
-      col = fixedCols + found.dayIndex * sessions.length + useIndex;
+    const slots = locateAlertSlots(text, days);
+    const cols = [];
+    if (slots.length && sessions?.length) {
+      slots.forEach(({ dayIndex, sessionId }) => {
+        const sessionIndex = sessionId ? sessions.indexOf(sessionId) : 0;
+        const useIndex = sessionIndex >= 0 ? sessionIndex : 0;
+        cols.push(fixedCols + dayIndex * sessions.length + useIndex);
+      });
     }
-    if (col < 0 || col >= weekWidth) col = noteCol;
-    const list = buckets.get(col) || [];
-    if (!list.some(item => fold(item) === fold(label))) list.push(label);
-    buckets.set(col, list);
+    if (!cols.length) cols.push(noteCol);
+    cols.forEach((rawCol) => {
+      let col = rawCol;
+      if (col < 0 || col >= weekWidth) col = noteCol;
+      const list = buckets.get(col) || [];
+      if (!list.some(item => fold(item) === fold(label))) list.push(label);
+      buckets.set(col, list);
+    });
   });
   buckets.forEach((list, col) => {
     row[col] = list.join('\n');

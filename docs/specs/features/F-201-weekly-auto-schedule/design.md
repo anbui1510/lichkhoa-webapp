@@ -31,6 +31,8 @@ emptyWeekGrid / grid hiện tại
 
 `App.jsx` gọi `generateWeeklySchedule` khi user thao tác auto-fill; kết quả gán lại `sheet.grid` và merge warnings.
 
+Hàng cảnh báo tuần (`SheetView` / `buildSessionAlertRow`): `warnings` + `roomWarnings` + `liveRoomShortageMessages` (F-211) + lock conflict + missing fixed task. Cảnh báo `(Sáng, Chiều)` được đặt vào **từng cột buổi**.
+
 Lưới tuần (`SheetView`): sau hàng BS luôn chèn 1 hàng trống + `mergeCells` full width (`weekCathSeparatorMerge`); hàng TT/TTCC (`buildCathDisplayRows`) đọc live từ `monthGrid` khi `source=month`.
 
 Pour tháng→tuần: `readMonthCell` alias `tc`↔`truc_chinh`; `runAutoSchedule` dùng `ensureMonthRolesFromGrid`. Sau auto, HOT `loadData` chỉ khi `autoScheduleAt` đổi (tránh khóa lưới). Sửa Bù/Phép gọi `markStaffEdit`.

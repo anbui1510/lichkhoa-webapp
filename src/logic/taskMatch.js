@@ -168,6 +168,38 @@ export function roleEncodesDuty(role, taskList) {
   return label === 'tc' || label === 'truc chinh' || label.includes('truc chinh');
 }
 
+/** Token ô tuần («TT chính», mã TT, tên task) → task khoa. */
+export function taskForCellToken(code, tasks = []) {
+  const needle = foldDuty(code);
+  if (!needle) return null;
+  const list = tasks || [];
+  const byCode = list.find((task) => foldDuty(task.code) === needle);
+  if (byCode) return byCode;
+  const byName = list.find((task) => foldDuty(task.name) === needle);
+  if (byName) return byName;
+  return list.find((task) => {
+    const role = monthRoleFromTask(task);
+    if (!role) return false;
+    return foldDuty(role.label) === needle
+      || foldDuty(String(role.key || '').replace(/_/g, ' ')) === needle;
+  }) || null;
+}
+
+/** Task A khóa task B (id, mã, hoặc alias bp cho bệnh phòng). */
+export function taskLocksTarget(source, target) {
+  if (!source || !target) return false;
+  const locks = Array.isArray(source.locks) ? source.locks : [];
+  if (locks.includes(target.id)) return true;
+  const targetCode = foldDuty(target.code);
+  if (targetCode && locks.some((item) => foldDuty(item) === targetCode)) return true;
+  const ward = foldDuty(`${target.code || ''} ${target.name || ''}`).includes('benh phong');
+  if (ward && locks.some((item) => {
+    const folded = foldDuty(item);
+    return folded === 'bp' || folded === 'benh phong';
+  })) return true;
+  return false;
+}
+
 /** Mã ô lịch tuần khi đổ từ dòng lịch tháng (F-201 BR-201-02). */
 export function weekCodeForMonthRole(role, session, taskList) {
   const task = taskForRole(role, taskList);

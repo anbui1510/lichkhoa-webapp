@@ -11,7 +11,14 @@ import { normalizeWeekStartIso } from './weekStartNormalize.js';
 
 export { normalizeWeekStartIso } from './weekStartNormalize.js';
 import { asArray } from './sheetStore/tableUtils.js';
-import { roleShortLabel, taskForRole, weekCodeForMonthRole, roleEncodesDuty } from './taskMatch.js';
+import {
+  roleShortLabel,
+  taskForRole,
+  weekCodeForMonthRole,
+  roleEncodesDuty,
+  taskForCellToken,
+  taskLocksTarget,
+} from './taskMatch.js';
 import { orderCellText, splitTaskCodes } from './cellOrder.js';
 import { leaveCovers } from './leaveRepeat.js';
 import { dutyPins, dutyScheduleTask, pinHoldWarning, pinOwnerWarning } from './staffDuties.js';
@@ -480,10 +487,9 @@ export function generateWeeklySchedule({
     });
   });
 
-  const lockedBy = (value, task) => tokens(value, taskList).filter((code) => {
-    const existing = findTaskByCode(code, taskList);
-    return existing && task && (existing.locks || []).includes(task.id);
-  });
+  const lockedBy = (value, task) => tokens(value, taskList).filter((code) => (
+    taskLocksTarget(taskForCellToken(code, taskList), task)
+  ));
 
   const absent = (value) => tokens(value, taskList).some(code => ['p', 'bu', 'ct', 'h'].includes(fold(code)));
 
@@ -630,10 +636,31 @@ export function generateWeeklySchedule({
       slotsByDay.set(slot.day, list);
     });
 
+    const namedOnLockingRole = (person, day, session) => {
+      const iso = days[day]?.iso;
+      if (!iso) return false;
+      const hits = (role, text) => {
+        const task = taskForRole(role, taskList);
+        if (!taskLocksTarget(task, wardTask)) return false;
+        return matchStaff(text, staffList).some((item) => item.id === person.id);
+      };
+      if (asArray(monthRoles).some((role) => hits(role, readMonthCell(monthGrid, iso, role.key, session)))) {
+        return true;
+      }
+      return asArray(cathRoles).some((role) => {
+        if (!role?.key || role.key === '__cath_add__') return false;
+        const text = role.source === 'local'
+          ? readCathCell(incomingCath, iso, role.key, session)
+          : readMonthCell(monthGrid, iso, role.monthKey || role.key, session);
+        return hits(role, text);
+      });
+    };
+
     const personFree = (person, day, session) => {
       const current = read(person, day, session);
       if (absent(current)) return false;
-      return lockedBy(current, wardTask).length === 0;
+      if (lockedBy(current, wardTask).length > 0) return false;
+      return !namedOnLockingRole(person, day, session);
     };
 
     const canCoverDay = (person, day, useSessions) => (
@@ -667,20 +694,22 @@ export function generateWeeklySchedule({
           assignDay(winner, day, useSessions, room);
           return;
         }
-        // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống của BS chính.
-        let placedAny = false;
+        // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống; buổi không xếp được → cảnh báo.
+        const missed = [];
         useSessions.forEach((session) => {
           const freePerson = ordered.find(person => personFree(person, day, session));
-          if (!freePerson) return;
+          if (!freePerson) {
+            missed.push(session);
+            return;
+          }
           put(freePerson, day, session, room);
-          placedAny = true;
         });
-        if (placedAny) return;
-        // Hết chính + phụ → trống cả ngày (không BS ngoài list).
+        if (!missed.length) return;
+        // Hết chính + hỗ trợ cho (các) buổi còn trống.
         const tried = ordered.map(person => person.shortName).join(', ');
         reportRoom(
           `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-          + ` (${useSessions.map(id => SESSION_LABEL[id] || id).join(', ')})`
+          + ` (${missed.map(id => SESSION_LABEL[id] || id).join(', ')})`
           + (tried ? ` — đã thử ${tried}` : '')
           + '. Cần bổ sung.'
         );

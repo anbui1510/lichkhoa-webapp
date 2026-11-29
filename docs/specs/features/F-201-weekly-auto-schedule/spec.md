@@ -48,6 +48,7 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-12 | Sửa Bù/Phép trên lưới tuần | Lưu staff + `markStaffEdit` (không bị pull Sheet ghi đè) |
 | BR-201-14 | Đổi tab Tháng → Tuần | **Không** auto-pour — chỉ nút «Tự động xếp lịch» (có confirm). `finishEditing` + `flushStore`; paint lại HOT từ `weekData` (TT/TTCC live month) khi vào tab tuần |
 | BR-201-15 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` — quiet pull + vẫn push Sheet dù remote `_meta` mới hơn |
+| BR-201-16 | Hàng cảnh báo tuần | Gộp `warnings` + `roomWarnings` + `liveRoomShortageMessages` + lock conflict + missing fixed task. Thiếu bệnh phòng hiện `Thiếu BP {phòng}` **từng buổi** (Sáng và Chiều nếu cả hai thiếu) — không ẩn khi cùng ô với Thiếu T1 / RO khóa VG |
 
 ## Test cases (manual / future automated)
 
@@ -76,6 +77,7 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-14 | `weekGridHasContent` lưới trống | false |
 | TC-F201-15 | ô có SN | true (note không tính) |
 | TC-F201-16 | `weekGridAt` | quiet + pending push |
+| TC-F201-17 | Alert row T3: T1 + BP cc + RO khóa VG | `Thiếu BP cc` ở Sáng **và** Chiều (xem TC-F211-18) |
 
 Automated hiện có: `buildWeekDays` / `addIsoDays` có thể unit test — chưa bắt buộc trong PR này.
 

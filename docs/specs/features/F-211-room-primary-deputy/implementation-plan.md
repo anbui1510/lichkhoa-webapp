@@ -7,7 +7,7 @@
 - [x] Spec approved
 - [x] Design reviewed
 - [x] Implementation
-- [x] Tests (TC-F211-01..04)
+- [x] Tests (TC-F211-01..04, TC-F211-14..19)
 - [ ] Manual smoke (Auto tuần + phụ nhận hết trên Sheet thật)
 
 ## Tasks
