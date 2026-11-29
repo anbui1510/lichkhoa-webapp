@@ -165,6 +165,7 @@ export async function exportWeekScheduleToExcel({
     ? [buildSessionAlertRow(alertRows, { days, sessions, weekWidth, noteCol })]
     : [];
   const sepRow = Array.from({ length: weekWidth }, () => '');
+  if (weekWidth > 0) sepRow[0] = 'Lịch chuyên môn';
   const allRows = [...rowData, sepRow, ...(cathRows || []), ...alertData];
   const sepIndex = staffList.length;
   const cathStart = staffList.length + 1;

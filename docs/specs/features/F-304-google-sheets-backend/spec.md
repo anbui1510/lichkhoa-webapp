@@ -74,6 +74,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-31 | `weekGridAt` còn TTL | `mergeWeekViewCursor` giữ local `grid`/`weeks`; hết TTL lấy remote (sau BR-304-30) |
 | BR-304-32 | pagehide / đổi tab sheet | `flushStore` — localStorage + push Sheet ngay (không chờ debounce 800ms) |
 | BR-304-33 | F5 reset view | `resetActiveSheetView` chuyển tuần như `openWeek` (snapshot cũ → `weeks`, load `weeks[monday]` hoặc lưới trống) |
+| BR-304-34 | Tab Task | Persist đủ thuộc tính editor: `display` (week/lower/both), `warn`, `rotate` (+ các cột sẵn có) — không mất sau F5/máy khác |
 
 ## Test cases
 
@@ -82,6 +83,8 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-01 | parseSpreadsheetId URL | id hợp lệ |
 | TC-F304-02 | NhanSu round-trip | staff + access khớp |
 | TC-F304-03 | Task round-trip | tasks khớp |
+| TC-F304-40 | TASK_HEADERS | có `display`, `warn`, `rotate` |
+| TC-F304-41 | Task export/import | giữ `display=lower`, `warn=false`, `rotate` |
 | TC-F304-04 | week_cell round-trip | grid cell khớp |
 | TC-F304-04b | Hai tuần + snapshot stale cùng `startDate` | Active S = live; C trống; tuần trước giữ S/C; không import `weeks[active]` |
 | TC-F304-18 | room_meta round-trip | `roomTable` (tên phòng + BS chính/phụ) khớp trên tab LichTuan |

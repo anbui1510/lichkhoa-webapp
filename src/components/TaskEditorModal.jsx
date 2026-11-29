@@ -627,7 +627,7 @@ export function TaskEditorModal({
                 <div className="choice-row" role="group" aria-label="Hiển thị">
                   {[
                     ['week', 'Lịch Tuần'],
-                    ['lower', 'Trực chuyên môn']
+                    ['lower', 'Lịch chuyên môn']
                   ].map(([id, label]) => {
                     const on = id === 'week' ? form.display !== 'lower' : form.display !== 'week';
                     return (
@@ -650,7 +650,7 @@ export function TaskEditorModal({
                     );
                   })}
                 </div>
-                <p className="form-hint">Lịch gồm 2 phần: Lịch tuần, task sẽ hiển thị vào ô của BS. Trực chuyên môn, task sẽ hiển thị giống Lịch tháng.</p>
+                <p className="form-hint">Lịch gồm 2 phần: Lịch tuần — task hiện trong ô BS. Lịch chuyên môn — task hiện khối dưới (giống lịch tháng).</p>
               </div>
             )}
             <label className="day-cal-study-long-row" style={{ marginTop: 10 }}>

@@ -28,7 +28,16 @@ export function importTaskRows(rows) {
     fixedDays: parseJsonArrayCell(row.fixedDaysJson, []),
     fixedSlots: parseJsonArrayCell(row.fixedSlotsJson, []),
     locks: parseJsonArrayCell(row.locksJson, []),
+    display: normalizeTaskDisplay(row.display),
+    warn: row.warn === '' || row.warn == null ? true : boolCell(row.warn),
+    rotate: boolCell(row.rotate),
   })).filter((t) => t.id);
+}
+
+function normalizeTaskDisplay(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'week' || raw === 'lower' || raw === 'both') return raw;
+  return 'both';
 }
 
 export function exportTaskRows(tasks) {
@@ -56,6 +65,9 @@ export function exportTaskRows(tasks) {
     fixedDaysJson: JSON.stringify(t.fixedDays || []),
     fixedSlotsJson: JSON.stringify(t.fixedSlots || []),
     locksJson: JSON.stringify(t.locks || []),
+    display: normalizeTaskDisplay(t.display),
+    warn: t.warn === false ? 'false' : 'true',
+    rotate: t.rotate ? 'true' : 'false',
   }));
   return objectsToRows(objects, TASK_HEADERS);
 }

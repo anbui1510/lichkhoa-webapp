@@ -422,10 +422,15 @@ export function scrubCathTokensFromWeekGrid(grid, staffList, taskList, monthRole
   return { grid: changed ? next : grid, changed };
 }
 
-/** Hàng trống phân tách BS ↔ lịch chuyên môn (TT/TTCC…). */
+/** Nhãn hàng phân tách BS ↔ khối lịch chuyên môn (TT/TTCC…). */
+export const WEEK_SPECIALTY_SECTION_LABEL = 'Lịch chuyên môn';
+
+/** Hàng phân tách BS ↔ lịch chuyên môn — ô đầu ghi nhãn, merge full width. */
 export function blankWeekSeparatorRow(width) {
   const cols = Math.max(1, Number(width) || 1);
-  return Array.from({ length: cols }, () => '');
+  const row = Array.from({ length: cols }, () => '');
+  row[0] = WEEK_SPECIALTY_SECTION_LABEL;
+  return row;
 }
 
 /** Merge full hàng trống: ô đầu → ô cuối. */
