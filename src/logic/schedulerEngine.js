@@ -22,7 +22,7 @@ import {
 import { orderCellText, splitTaskCodes } from './cellOrder.js';
 import { leaveCovers } from './leaveRepeat.js';
 import { dutyPins, dutyScheduleTask, pinHoldWarning, pinOwnerWarning } from './staffDuties.js';
-import { traineeCovers } from './traineePeriod.js';
+import { isCoreWardDoctor, traineeCovers } from './traineePeriod.js';
 import { taskAlerts } from './taskAlert.js';
 import {
   monthRoleUsesCathRow,
@@ -434,20 +434,16 @@ export function generateWeeklySchedule({
     rtSessions.forEach(session => put(person, day, session, code, false));
   };
 
+  /**
+   * BR-201-01 / BR-201-17 — ai có VG đêm hôm trước theo lịch tháng.
+   * Chỉ buổi Chiều/Tối + role mã hóa → VG. Không đọc token VG cũ trên sheet tuần
+   * (tránh RT oan khi BS chỉ có TK1/TC Sáng ngày hôm sau).
+   */
   const peopleWithVg = (iso) => {
     const found = new Map();
-    asArray(sheets).forEach((sheet) => {
-      const sheetDays = buildWeekDays(sheet.startDate);
-      const index = sheetDays.findIndex(day => day.iso === iso);
-      if (index < 0) return;
-      staffList.forEach((person) => {
-        const row = sheet.grid?.[person.shortName]?.[index] || {};
-        const hit = Object.entries(row).some(([key, value]) => key !== 'isRT' && key !== 'note' && tokens(value, taskList).some(item => isDutyToken(item, taskList, 'vao_gac', 'vg')));
-        if (hit) found.set(person.id, person);
-      });
-    });
+    const nightSessions = sessions.filter((session) => session === 'C' || session === 'T');
     asArray(monthRoles).forEach((role) => {
-      sessions.forEach((session) => {
+      nightSessions.forEach((session) => {
         const code = codeForRole(role, session, taskList);
         if (!isDutyToken(code, taskList, 'vao_gac', 'vg')) return;
         matchStaff(readMonthCell(monthGrid, iso, role.key, session), staffList).forEach((person) => {
@@ -458,7 +454,7 @@ export function generateWeeklySchedule({
     return [...found.values()];
   };
 
-  // Layer 1 — Monday RT when the previous Sunday has VG.
+  // Layer 1 — Monday RT when the previous Sunday has VG (month Chiều/Tối only).
   peopleWithVg(addIsoDays(days[0].iso, -1)).forEach(person => markRt(person, 0));
 
   // Layer 2 — month roster into the same weekday and session.
@@ -681,6 +677,8 @@ export function generateWeeklySchedule({
         ...primaryPeople,
         ...(deputies || []).flatMap(name => matchStaff(name, staffList))
       ].filter((person, index, list) => list.findIndex(item => item.id === person.id) === index);
+      // F-211 BR-211-20: HV/Hỗ trợ vẫn nhận đổ BP nhưng không đủ để hết cảnh báo thiếu BS chính khoa.
+      const coreOrdered = ordered.filter((person) => isCoreWardDoctor(person));
 
       if (!primary || !primaryPeople.length) {
         reportRoom(`Bệnh phòng ${room}: chưa có BS chính.`);
@@ -690,26 +688,41 @@ export function generateWeeklySchedule({
       slotsByDay.forEach((useSessions, day) => {
         const winner = ordered.find(person => canCoverDay(person, day, useSessions));
         if (winner) {
-          // Phụ nhận hết cả ngày khi chính miss — không cảnh báo giả khi đã xếp được.
+          // Vẫn đổ phòng (kể cả HV trên hàng Chính) — cảnh báo riêng nếu thiếu BS chính khoa.
           assignDay(winner, day, useSessions, room);
+          const coreOk = coreOrdered.some((person) => canCoverDay(person, day, useSessions));
+          if (!coreOk) {
+            const tried = (coreOrdered.length ? coreOrdered : ordered).map((p) => p.shortName).join(', ');
+            reportRoom(
+              `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
+              + ` (${useSessions.map((id) => SESSION_LABEL[id] || id).join(', ')})`
+              + (tried ? ` — đã thử ${tried}` : '')
+              + '. Cần bổ sung.'
+            );
+          }
           return;
         }
         // Một buổi bị khóa (RT/VG…) — vẫn đổ BP vào buổi còn trống; buổi không xếp được → cảnh báo.
         const missed = [];
+        const coreMissed = [];
         useSessions.forEach((session) => {
           const freePerson = ordered.find(person => personFree(person, day, session));
           if (!freePerson) {
             missed.push(session);
+            coreMissed.push(session);
             return;
           }
           put(freePerson, day, session, room);
+          if (!coreOrdered.some((person) => personFree(person, day, session))) {
+            coreMissed.push(session);
+          }
         });
-        if (!missed.length) return;
-        // Hết chính + hỗ trợ cho (các) buổi còn trống.
-        const tried = ordered.map(person => person.shortName).join(', ');
+        const warnSessions = missed.length ? missed : coreMissed;
+        if (!warnSessions.length) return;
+        const tried = (coreOrdered.length ? coreOrdered : ordered).map(person => person.shortName).join(', ');
         reportRoom(
           `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-          + ` (${missed.map(id => SESSION_LABEL[id] || id).join(', ')})`
+          + ` (${warnSessions.map(id => SESSION_LABEL[id] || id).join(', ')})`
           + (tried ? ` — đã thử ${tried}` : '')
           + '. Cần bổ sung.'
         );

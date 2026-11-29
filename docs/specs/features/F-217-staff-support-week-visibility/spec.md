@@ -33,6 +33,7 @@ Quản lý nhân sự: học viên / hỗ trợ có khoảng ngày hỗ trợ/h�
 | BR-217-03 | Có studyFrom/studyTo | Chỉ hiện tuần giao với khoảng |
 | BR-217-04 | showInWeek Off | Ẩn Lịch tuần + cột phòng; tháng/nghỉ/học vẫn hiện |
 | BR-217-05 | Lưu NhanSu | Đẩy studyFrom, studyTo, showInWeek lên Sheet |
+| BR-217-07 | title/position HV hoặc Hỗ trợ | `isPeriodLimitedStaff`; `isCoreWardDoctor` = false — F-211 cảnh báo BP vẫn thiếu khi chỉ họ phủ phòng |
 
 ## Test cases
 

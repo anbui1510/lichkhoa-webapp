@@ -17,6 +17,14 @@ export function isPeriodLimitedStaff(person) {
   return false;
 }
 
+/**
+ * BS chính khoa (Cột 1–2–3 / GV…) — không phải HV/Hỗ trợ theo title/position.
+ * F-211: phủ BP của nhóm này mới hết cảnh báo Thiếu BP.
+ */
+export function isCoreWardDoctor(person) {
+  return Boolean(person) && !isPeriodLimitedStaff(person);
+}
+
 /** @deprecated Dùng isPeriodLimitedStaff — giữ alias cho chỗ gọi cũ. */
 export function isTrainee(person) {
   return fold(person?.title) === 'hoc vien'

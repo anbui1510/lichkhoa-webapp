@@ -34,6 +34,7 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | ID | Layer | Hành vi |
 |----|-------|---------|
 | BR-201-01 | 1 | Chủ nhật tuần trước VG → Thứ 2 sáng/chiều RT |
+| BR-201-17 | 1 | Nguồn VG Layer 1: **chỉ** lịch tháng buổi **Chiều/Tối** role mã hóa → VG (không đọc token VG cũ trên sheet tuần; TK1/TC Sáng ngày sau ≠ VG đêm trước) |
 | BR-201-02 | 2 | Copy roster tháng vào ô tuần khớp ngày; task “mã hóa vào gác” map sang mã cùng role |
 | BR-201-03 | 3 | Nghỉ đăng ký — **từ chối** nếu ô đã từ roster tháng |
 | BR-201-04 | 4 | Lịch dạy đăng ký |
@@ -55,6 +56,7 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | ID | Mô tả | Kỳ vọng |
 |----|-------|---------|
 | TC-F201-01 | Tuần trống + roster tháng có VG CN | T2 có RT đúng người |
+| TC-F201-01b | TK1 Chiều CN = HƯNG; TK1 Sáng T2 = AN; sheet tuần cũ có VG giả cho AN | HƯNG có RT T2; AN **không** RT T2 (chỉ TN nếu đổ Sáng) |
 | TC-F201-02 | Ô tháng đã có mã + đăng ký nghỉ trùng | Nghỉ không ghi đè |
 | TC-F201-03 | Task chỉ session Chiều | Không xuất hiện ở Sáng |
 | TC-F201-04 | `buildWeekDays` với ngày lễ trong `HOLIDAY_DICTIONARY` | `isHoliday === true` |
