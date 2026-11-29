@@ -105,13 +105,24 @@ export function mergeWeekViewCursor(localStore, remoteStore) {
       buGrants: keepWeek ? localSheet.buGrants : (remoteSheet?.buGrants ?? localSheet.buGrants),
       buPosted: keepWeek ? localSheet.buPosted : (remoteSheet?.buPosted ?? localSheet.buPosted),
       leaveCuts: keepWeek ? localSheet.leaveCuts : (remoteSheet?.leaveCuts ?? localSheet.leaveCuts),
-      publishStatus: keepWeek
-        ? localSheet.publishStatus
-        : (remoteSheet?.publishStatus ?? localSheet.publishStatus),
+      // F-212: publishStatus là SoT chung (Sheet) — không giữ draft local khi remote đã Publish.
+      publishStatus: remoteSheet?.publishStatus ?? localSheet.publishStatus,
       weeks: keepWeek
         ? { ...(remoteSheet?.weeks || {}), ...(localSheet.weeks || {}) }
         : { ...(localSheet.weeks || {}), ...(remoteSheet?.weeks || {}) },
     };
+    // Gộp publishStatus từng tuần từ remote (publish_meta) lên weeks[].
+    if (remoteSheet?.weeks && typeof remoteSheet.weeks === 'object') {
+      const weeks = { ...(next.weeks || {}) };
+      Object.entries(remoteSheet.weeks).forEach(([weekStart, saved]) => {
+        if (!saved?.publishStatus) return;
+        weeks[weekStart] = {
+          ...(weeks[weekStart] || {}),
+          publishStatus: saved.publishStatus,
+        };
+      });
+      next.weeks = weeks;
+    }
     next.monthKey = localSheet.monthKey ?? null;
     next.leaveMonthKey = localSheet.leaveMonthKey ?? null;
     next.studyMonthKey = localSheet.studyMonthKey ?? null;

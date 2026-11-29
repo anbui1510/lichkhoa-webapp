@@ -93,4 +93,26 @@ describe('mergeWeekViewCursor', () => {
     const merged = next.sheetsByDept.dept1.sheets[0];
     assert.deepEqual(merged.roomTable.labels, ['Tên bệnh phòng', 'BS chính', 'BS hỗ trợ']);
   });
+
+  it('TC-F212-06: remote published đè local draft', () => {
+    const localSheet = {
+      id: 'sh1',
+      startDate: '2026-11-23',
+      publishStatus: 'draft',
+      grid: { A: [{ S: 'local' }] },
+    };
+    const remoteSheet = {
+      id: 'sh1',
+      startDate: '2026-11-23',
+      publishStatus: 'published',
+      grid: { A: [{ S: 'remote' }] },
+      weeks: {
+        '2026-11-16': { publishStatus: 'published' },
+      },
+    };
+    const next = mergeWeekViewCursor(baseStore(localSheet), baseStore(remoteSheet));
+    const merged = next.sheetsByDept.dept1.sheets[0];
+    assert.equal(merged.publishStatus, 'published');
+    assert.equal(merged.weeks['2026-11-16'].publishStatus, 'published');
+  });
 });

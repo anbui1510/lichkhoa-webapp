@@ -167,6 +167,41 @@ describe('F-212 weekPublish', () => {
   });
 });
 
+describe('F-212 publish_meta Sheet', () => {
+  it('TC-F212-05 export/import publish_meta round-trip', async () => {
+    const { exportWeekRows, importWeekRows } = await import('../src/logic/sheetStore/week.js');
+    const deptSheets = {
+      activeSheetId: 'sh1',
+      sheets: [{
+        id: 'sh1',
+        name: 'Sheet 1',
+        startDate: '2026-11-23',
+        publishStatus: 'draft',
+        auditLog: [{ action: 'unpublish', by: 'a@x', at: '2026-11-29T00:00:00.000Z' }],
+        grid: {
+          doc_1: [
+            { S: 'PK', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+            { S: '', R: '', C: '', T: '' },
+          ],
+        },
+        weeks: {
+          '2026-11-16': { publishStatus: 'published', grid: {} },
+        },
+      }],
+    };
+    const imported = importWeekRows(exportWeekRows(deptSheets));
+    const sh = imported.sheets[0];
+    assert.equal(sh.publishStatus, 'draft');
+    assert.equal(sh.weeks['2026-11-16'].publishStatus, 'published');
+    assert.equal(sh.auditLog?.at(-1)?.action, 'unpublish');
+  });
+});
+
 describe('F-211 false warnings', () => {
   it('TC-F211-04 drops no-owner warning when task already on grid', () => {
     const warnings = ['Task PK có ngày cố định nhưng chưa chọn Trách nhiệm.'];

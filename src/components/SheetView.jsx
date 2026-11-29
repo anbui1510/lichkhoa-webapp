@@ -1319,19 +1319,33 @@ export function SheetView({
 
       {activePlan === 'week' && weekMasked && (
         <div className="week-draft-banner" role="status">
-          Tuần này chưa công bố. Bạn sẽ thấy lịch sau khi Mod/Admin bấm Publish.
+          Tuần này chưa công bố. Bạn sẽ thấy lịch sau khi Mod/Admin bấm Công bố.
         </div>
       )}
       {activePlan === 'week' && !weekMasked && canManagePublish && !weekPublished && (
         <div className="week-draft-banner week-draft-banner--mod" role="status">
-          <span>Bản nháp — User trong khoa chưa thấy tuần này. Bấm Publish khi đã chốt.</span>
+          <span>Bản nháp — User trong khoa chưa thấy tuần này. Bấm Công bố khi đã chốt.</span>
           {onPublishWeek && (
             <button
               type="button"
               className="week-draft-banner__publish"
               onClick={onPublishWeek}
             >
-              Publish
+              Công bố tuần
+            </button>
+          )}
+        </div>
+      )}
+      {activePlan === 'week' && !weekMasked && canManagePublish && weekPublished && (
+        <div className="week-draft-banner week-draft-banner--published" role="status">
+          <span>Đã công bố — User trong khoa đang xem tuần này.</span>
+          {onUnpublishWeek && (
+            <button
+              type="button"
+              className="week-draft-banner__unpublish"
+              onClick={onUnpublishWeek}
+            >
+              Thu hồi
             </button>
           )}
         </div>
