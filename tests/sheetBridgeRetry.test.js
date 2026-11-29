@@ -6,6 +6,7 @@ import {
   isCloudMetaFresh,
   isRetryableBridgeNetworkError,
   localStoreHasUsableSheetCache,
+  shouldFallbackToDirectBridge,
   BRIDGE_FETCH_BASE_DELAY_MS,
   SHEET_CACHE_FRESH_MS,
 } from '../src/features/sheetSync/bridgeRetry.js';
@@ -46,5 +47,20 @@ describe('F-304 bridge retry helpers', () => {
     assert.equal(isCloudMetaFresh('2026-11-29T11:50:00.000Z', SHEET_CACHE_FRESH_MS, now), true);
     assert.equal(isCloudMetaFresh('2026-11-29T11:00:00.000Z', SHEET_CACHE_FRESH_MS, now), false);
     assert.equal(isCloudMetaFresh('', SHEET_CACHE_FRESH_MS, now), false);
+  });
+});
+
+describe('F-304 sheet bridge proxy helpers', () => {
+  it('TC-F304-49: 404/405 → fallback direct; 200/502 giữ proxy', () => {
+    assert.equal(shouldFallbackToDirectBridge(404), true);
+    assert.equal(shouldFallbackToDirectBridge(405), true);
+    assert.equal(shouldFallbackToDirectBridge(200), false);
+    assert.equal(shouldFallbackToDirectBridge(502), false);
+    assert.equal(shouldFallbackToDirectBridge(503), false);
+  });
+
+  it('TC-F304-50: BRIDGE_NETWORK là retryable (never-spam nền)', () => {
+    const err = Object.assign(new Error('tmp'), { code: 'BRIDGE_NETWORK' });
+    assert.equal(isRetryableBridgeNetworkError(err), true);
   });
 });

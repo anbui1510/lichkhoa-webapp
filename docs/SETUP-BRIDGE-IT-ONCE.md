@@ -142,9 +142,10 @@ Kỳ vọng JSON:
 ## Bước 7 — Gắn lên Cloudflare (một lần)
 
 1. Cloudflare Pages → project `lichkhoa-webapp` → **Settings** → **Variables**.
-2. `VITE_SHEET_BRIDGE_URL` = URL `/exec` ở bước 5.
+2. `VITE_SHEET_BRIDGE_URL` = URL `/exec` ở bước 5 (dùng cả build SPA **và** Pages Function `POST /api/sheet-bridge`).
 3. Đã có: `VITE_DATA_BACKEND=sheet`, `VITE_GOOGLE_CLIENT_ID=...`
-4. **Retry deployment** (build lại).
+4. **Retry deployment** (build lại) — sau khi `functions/api/sheet-bridge.js` đã có trên branch deploy.
+5. Kiểm tra trên app: Network tab thấy `POST /api/sheet-bridge` (không bắt buộc gọi thẳng `script.google.com` từ browser).
 
 ---
 
