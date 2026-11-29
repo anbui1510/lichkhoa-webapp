@@ -41,11 +41,11 @@ Dùng **dự án Apps Script độc lập** ([script.google.com](https://script.
 3. **Deploy → New deployment → Web app**
    - Execute as: **Me** (Gmail IT — giữ email này để chia sẻ Sheet)
 
-Nếu app báo *UrlFetchApp.fetch* / *script.external_request*: **không** chỉ mở URL Web App trên trình duyệt — lần đó không cấp UrlFetchApp cho POST. Làm [**SETUP-BRIDGE-IT-ONCE.md**](./SETUP-BRIDGE-IT-ONCE.md) **mục 2b + 5b**: `appsscript.json`, chạy **`authorizeBridgeAllOnce`** trong editor (Gmail deploy) → Cho phép → **New version** deploy (Execute as: **Me**).
+Nếu app báo *UrlFetchApp.fetch* / *script.external_request*: **không** chỉ mở URL Web App trên trình duyệt — lần đó không cấp UrlFetchApp cho POST. Làm [**SETUP-BRIDGE-IT-ONCE.md**](./SETUP-BRIDGE-IT-ONCE.md) **mục 2b + 5b**: `appsscript.json`, chạy **`authorizeBridgeAllOnce`** trong editor (Gmail deploy) → Cho phép → **New version** deploy (Execute as: **Me**). **Không** cần Cho phép lại mỗi lần user đăng nhập — chỉ khi tạo project/deployment mới hoặc mất `oauthScopes` (bảng mục 5b).
    - Who has access: **Anyone** (hoặc domain bệnh viện)
 4. Copy **Web app URL** → Cloudflare `VITE_SHEET_BRIDGE_URL` (mọi khoa dùng chung).
 5. (Tuỳ chọn) Script property `GOOGLE_OAUTH_CLIENT_ID` = Client ID Web.
-6. Cập nhật code sau này: **Deploy → Manage deployments → Edit → Version: New version** — URL `/exec` giữ nguyên.
+6. Cập nhật code sau này: **Deploy → Manage deployments → Edit → Version: New version** — URL `/exec` giữ nguyên (**không** tạo deployment mới nếu không đổi URL).
 
 **Quyền Sheet:** mỗi file lịch khoa → **Share** cho Gmail bước 3 (Editor). Bridge dùng `SpreadsheetApp.openById` — không cần script gắn trong file.
 

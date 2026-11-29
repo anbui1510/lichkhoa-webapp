@@ -79,7 +79,7 @@ Bridge sẽ kiểm tra token Google đúng ứng dụng (`aud`).
 
 Giữ URL này — không đổi khi **chỉnh code** (xem bước 7).
 
-### Bước 5b — Ủy quyền UrlFetchApp (bắt buộc, 1 lần / account deploy)
+### Bước 5b — Ủy quyền UrlFetchApp (**một lần** / Gmail deploy — không làm lại mỗi ngày)
 
 Web chạy **Execute as: Me** → Gmail deploy phải **tự cấp quyền trong editor**, không chỉ Test users OAuth web.
 
@@ -97,6 +97,23 @@ Nếu vẫn lỗi: **Cài đặt dự án** → bật **Hiển thị appsscript.
 **Script độc lập:** không dùng `spreadsheets.currentonly` (chỉ cho script gắn trong 1 file). Dùng đúng `appsscript.json` repo — **xóa** `currentonly` nếu có.
 
 **Sau khi sửa manifest / cấp quyền Sheets:** chỉ cần **Apps Script → Phiên bản mới** (Web). **Không** cần Redeploy Cloudflare (trừ khi đổi URL `/exec`).
+
+#### Không cần «Cho phép» lại mỗi lần đăng nhập / mỗi khoa
+
+| Việc hàng ngày | Có phải chạy lại `authorizeBridgeAllOnce`? |
+|----------------|--------------------------------------------|
+| User/Admin đăng nhập Google trên web | **Không** |
+| Thêm khoa mới / share Sheet mới cho Gmail IT | **Không** (chỉ share Editor) |
+| Cập nhật `Code.gs` → **New version** cùng deployment | **Không** (giữ `appsscript.json` + cùng URL `/exec`) |
+| User hết token GIS (~1 giờ) → «Invalid Value» | **Không** — chỉ **đăng xuất → đăng nhập lại** trên web |
+| Xóa / tạo **deployment Web App mới** (URL `/exec` đổi) | **Có** — ủy quyền lại + cập nhật Cloudflare |
+| Xóa / tạo **project Apps Script mới** | **Có** |
+| Sửa / xóa `oauthScopes` trong `appsscript.json` | **Có** |
+| Thu hồi quyền app trong [myaccount.google.com/permissions](https://myaccount.google.com/permissions) | **Có** |
+
+**Vì sao hay phải xác minh lại «đâu chục lần»:** mỗi lần dán code vào **project mới**, hoặc **Triển khai mới** (tạo deployment khác) thay vì **Manage → Edit → New version**, hoặc mất file `appsscript.json` (không còn `script.external_request`) → Google coi như script chưa được cấp UrlFetchApp → web báo lại lỗi 5b.
+
+**Cách giữ bền:** một project `lichkhoa-sheet-bridge` cố định + một URL `/exec` cố định trên Cloudflare; khi sửa bridge chỉ **New version**; **không** xóa deployment / không tạo project mới trừ khi cố ý đổi URL.
 
 | Lỗi web | Việc |
 |---------|------|
@@ -159,7 +176,7 @@ IT **không** deploy lại bridge khi thêm khoa mới — chỉ cần Sheet đ�
 | Triệu chứng | Cách xử lý |
 |-------------|------------|
 | Web: *API Key không hợp lệ* | Bước 3 GCP + dán `Code.gs` mới + New version deploy |
-| *UrlFetchApp.fetch … script.external_request* | Thêm `appsscript.json` (bước 2b) → Run `doGet` → Cho phép → deploy New version |
+| *UrlFetchApp.fetch … script.external_request* (lặp lại sau khi đã Cho phép) | Thường do **deployment/project mới** hoặc mất `appsscript.json`. Giữ 1 project + New version (xem bảng 5b). Chỉ khi đó mới chạy lại `authorizeBridgeAllOnce` → New version |
 | *Email chưa có trong NhanSu* | Thêm `loginEmail` trên tab NhanSu (Quản lý BS hoặc Sheet). Nếu vừa điền trên Sheet mà bị xóa lại: deploy `Code.gs` mới (preserve loginEmail) + cài trigger `onEdit`; trên app dùng ô **Gmail đăng nhập app**. |
 | *loginEmail trên Sheet tự xóa sau vài giây* | App đang mở push bản local trống đè Sheet. Cập nhật bridge BR-304-19; hoặc gán Gmail trong **Quản lý BS** thay vì chỉ sửa Sheet. |
 | *Exception: You do not have permission* | Bỏ `spreadsheets.currentonly` trong `appsscript.json` → `authorizeBridgeAllOnce` → New version deploy; share Sheet **Editor** cho Gmail deploy |
