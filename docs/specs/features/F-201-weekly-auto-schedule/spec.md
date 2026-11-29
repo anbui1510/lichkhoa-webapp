@@ -46,6 +46,8 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-13 | Task TT/TTCC → dòng tháng / hàng cath | `monthRoleFromTask` gắn `tt_chinh`/`tt_phu`/`ttcc` (không `role_<id>`); cath `role_*`+label TT đọc lại `tt_chinh` |
 | BR-201-11 | Sau auto-schedule | `loadData` HOT chỉ khi `autoScheduleAt` đổi — không khóa/ghi đè ô đang sửa |
 | BR-201-12 | Sửa Bù/Phép trên lưới tuần | Lưu staff + `markStaffEdit` (không bị pull Sheet ghi đè) |
+| BR-201-14 | Đổi tab Tháng → Tuần | Chỉ auto-pour nếu lưới tuần **trống**; đã có nội dung / sửa tay thì giữ nguyên (không `generateWeeklySchedule`) |
+| BR-201-15 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` — quiet pull + vẫn push Sheet dù remote `_meta` mới hơn |
 
 ## Test cases (manual / future automated)
 
@@ -69,6 +71,9 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-13 | Pour tuần roles=`tc` grid=`truc_chinh` | Ô BS có TN/VG (encode) + SN vẫn đổ |
 | TC-F201-CATH-14 | TT + cathGrid stub | Tên từ monthGrid |
 | TC-F201-CATH-15 | cath `role_task_tt` label TT | `monthKey`→`tt_chinh`, hiện tên tháng |
+| TC-F201-14 | `weekGridHasContent` lưới trống | false |
+| TC-F201-15 | ô có SN | true (note không tính) |
+| TC-F201-16 | `weekGridAt` | quiet + pending push |
 
 Automated hiện có: `buildWeekDays` / `addIsoDays` có thể unit test — chưa bắt buộc trong PR này.
 

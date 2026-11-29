@@ -127,6 +127,17 @@ export function markStaffEdit() {
   });
 }
 
+/** Sửa ô lịch tuần — quiet pull + vẫn push dù remote _meta mới hơn. */
+export function markWeekGridEdit() {
+  const at = Date.now();
+  const prev = getCloudMeta();
+  setCloudMeta({
+    ...prev,
+    weekGridAt: at,
+    updatedAt: new Date(at).toISOString(),
+  });
+}
+
 /** Sửa Quản lý Task — pull không ghi đè tasks trước khi push kịp. */
 export function markTaskEdit() {
   const at = Date.now();

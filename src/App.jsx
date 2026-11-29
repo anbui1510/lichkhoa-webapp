@@ -35,6 +35,7 @@ import {
   markMonthLayoutEdit,
   markRoomTableEdit,
   markStaffEdit,
+  markWeekGridEdit,
   markTaskEdit,
   setCloudPushHandler,
 } from './store/dbStore';
@@ -800,6 +801,7 @@ export function App() {
       const prevCuts = sh.leaveCuts || { bu: {}, phep: {} };
       const dept = prev.departments.find((item) => item.id === deptId);
       const nextStaff = staffAfterLeaveCutsChange(dept.staff, prevCuts, computed);
+      if (nextStaff !== dept.staff) markStaffEdit();
       const weeks = { ...(sh.weeks || {}) };
       if (sh.startDate) {
         weeks[sh.startDate] = { ...(weeks[sh.startDate] || {}), leaveCuts: computed };
@@ -1049,6 +1051,8 @@ export function App() {
     const sheetId = activeSheet.id;
     const deptId = activeDept.id;
     const autoAt = Date.now();
+    markWeekGridEdit();
+    markStaffEdit();
     setStore(prev => {
       const st = prev.sheetsByDept[deptId];
       const sh = st.sheets.find(item => item.id === sheetId) || st.sheets[0];
@@ -1163,6 +1167,7 @@ export function App() {
     let value = newVal == null ? '' : String(newVal);
     const sheetId = activeSheet.id;
     const deptId = activeDept.id;
+    markWeekGridEdit();
 
     setStore((prev) => {
       const st = prev.sheetsByDept[deptId];
@@ -1180,6 +1185,7 @@ export function App() {
       grid[shortName] = row;
 
       const { sheet: nextSheet, staff: nextStaff } = applyGridLeaveCuts(sh, grid, dept.staff);
+      if (nextStaff !== dept.staff) markStaffEdit();
       const weeks = { ...(nextSheet.weeks || sh.weeks || {}) };
       if (nextSheet.startDate) {
         weeks[nextSheet.startDate] = {
@@ -1230,12 +1236,17 @@ export function App() {
   const handleUpdateNote = (shortName, newVal) => {
     if (!allow('week')) return;
     const value = newVal == null ? '' : String(newVal);
+    markWeekGridEdit();
     updateActiveSheet(sh => {
       const grid = { ...sh.grid };
       const row = { ...(grid[shortName] || {}) };
       row.note = value;
       grid[shortName] = row;
-      return { ...sh, grid };
+      const weeks = { ...(sh.weeks || {}) };
+      if (sh.startDate) {
+        weeks[sh.startDate] = { ...(weeks[sh.startDate] || {}), grid };
+      }
+      return { ...sh, grid, weeks };
     });
   };
 

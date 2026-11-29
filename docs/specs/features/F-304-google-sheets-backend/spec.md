@@ -66,6 +66,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-24 | `hasPendingSheetEdits` | Push **không** `skipped_remote_newer` chỉ vì `_meta` Sheet mới hơn; ưu tiên ghi local đã mark |
 | BR-304-25 | Thêm/đổi/xóa hàng task tuần (`cathRoles` / `cathGrid`, nút «Thêm task từ lịch tháng») | `markMonthLayoutEdit` + `mergeMonthLayoutOnPull` giữ `cathRoles`/`cathGrid` local trong TTL (không để pull xóa hàng vừa thêm) |
 | BR-304-26 | Sửa Quản lý Task | `markTaskEdit` + `mergeTasksOnPull`; quiet/pending như BR-304-23/24 |
+| BR-304-28 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` (`weekGridAt`) — quiet pull + pending push như staff/task |
 | BR-304-27 | LichTuan | Persist `cath_meta` (cathRoles + cathGrid) giống `room_meta` |
 | BR-304-28 | LichNghi/LichHoc export | Backfill `shortName` từ `staffId`; import merge giữ tên local khi Sheet trống cột tên |
 | BR-304-29 | Pull (kể cả force) | Vẫn merge staff/tasks/leave/monthLayout khi mark còn TTL |
