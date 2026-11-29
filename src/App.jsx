@@ -1038,13 +1038,12 @@ export function App() {
     setStore(prev => ensureSheets({ ...prev, activeDeptId: deptId }));
   };
 
-  const handlePublishWeek = () => {
-    if (!canManagePublish) return;
+  const applyWeekPublishStatus = (status, action) => {
     const by = account.user?.email || account.user?.fullName || account.user?.username || '';
     updateSheetState((st) => {
       const sheets = st.sheets.map((sh) => (
         sh.id === activeSheet.id
-          ? withWeekPublishStatus(sh, WEEK_STATUS_PUBLISHED, { by, action: 'publish' })
+          ? withWeekPublishStatus(sh, status, { by, action })
           : sh
       ));
       const nextSt = { ...st, sheets };
@@ -1059,24 +1058,30 @@ export function App() {
     });
   };
 
-  const handleUnpublishWeek = () => {
+  const handlePublishWeek = async () => {
     if (!canManagePublish) return;
-    const by = account.user?.email || account.user?.fullName || account.user?.username || '';
-    updateSheetState((st) => {
-      const sheets = st.sheets.map((sh) => (
-        sh.id === activeSheet.id
-          ? withWeekPublishStatus(sh, WEEK_STATUS_DRAFT, { by, action: 'unpublish' })
-          : sh
-      ));
-      const nextSt = { ...st, sheets };
-      const base = storeRef.current || store;
-      const nextStore = {
-        ...base,
-        sheetsByDept: { ...base.sheetsByDept, [activeDept.id]: nextSt },
-      };
-      queueMicrotask(() => flushStore(nextStore, { skipCloud: useF210SoT }));
-      return nextSt;
+    const ok = await confirm({
+      variant: 'primary',
+      title: 'Công bố tuần này?',
+      message: 'User trong khoa sẽ thấy lịch tuần sau khi đồng bộ. Bạn có thể Thu hồi nếu cần sửa lại.',
+      confirmText: 'Công bố',
+      cancelText: 'Hủy',
     });
+    if (!ok) return;
+    applyWeekPublishStatus(WEEK_STATUS_PUBLISHED, 'publish');
+  };
+
+  const handleUnpublishWeek = async () => {
+    if (!canManagePublish) return;
+    const ok = await confirm({
+      variant: 'danger',
+      title: 'Thu hồi công bố tuần?',
+      message: 'User trong khoa sẽ không còn thấy tuần này cho đến khi bạn Công bố lại.',
+      confirmText: 'Thu hồi',
+      cancelText: 'Hủy',
+    });
+    if (!ok) return;
+    applyWeekPublishStatus(WEEK_STATUS_DRAFT, 'unpublish');
   };
 
   const auditActorLabel = () => (
