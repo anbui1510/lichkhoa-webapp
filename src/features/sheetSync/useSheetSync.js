@@ -26,9 +26,14 @@ import { mergeStoreStaffLoginEmails } from '../../logic/sheetStore/staffIdentity
 import { hasPendingSheetEdits, isEditQuietPeriod } from '../../logic/pendingSheetEdits.js';
 import { hasSheetPreviewSession } from '../account/previewSession';
 import { getGoogleIdToken } from './googleIdToken';
-import { isBridgeAbortError } from './bridgeRetry';
+import {
+  isBridgeAbortError,
+  isRetryableBridgeNetworkError,
+  localStoreHasUsableSheetCache,
+} from './bridgeRetry';
 
 const PULL_INTERVAL_MS = 45_000;
+const SOFT_RETRY_MS = [8_000, 20_000];
 
 /**
  * F-304 — bootstrap Sheet, pull/push, conflict hint.
@@ -57,6 +62,38 @@ export function useSheetSync({
   /** Hủy fetch bridge khi logout / đổi phiên — tránh chồng request Apps Script. */
   const sessionAbortRef = useRef(null);
   const pullInFlightRef = useRef(null);
+  const softRetryTimersRef = useRef([]);
+  const applyRemotePayloadRef = useRef(null);
+  const pullFromSheetRef = useRef(null);
+
+  const clearSoftRetries = useCallback(() => {
+    softRetryTimersRef.current.forEach((id) => window.clearTimeout(id));
+    softRetryTimersRef.current = [];
+  }, []);
+
+  const reportBridgeFailure = useCallback((error, { allowSoft = true } = {}) => {
+    if (isBridgeAbortError(error)) return;
+    const msg = error?.message || 'Lỗi đồng bộ Sheet.';
+    const hasCache = localStoreHasUsableSheetCache(storeRef.current);
+    // F5 / mạng tạm: giữ cache local, chỉ notice — không banner đỏ chặn làm việc.
+    if (allowSoft && hasCache && isRetryableBridgeNetworkError(error)) {
+      sheetHydratedRef.current = true;
+      setSheetSyncError('');
+      setSheetSyncNotice(
+        'Đang dùng bản đã lưu trên máy — Sheet bridge tạm không phản hồi. Tự thử lại sau vài giây, hoặc bấm «Đồng bộ từ Sheet».'
+      );
+      clearSoftRetries();
+      SOFT_RETRY_MS.forEach((ms) => {
+        const id = window.setTimeout(() => {
+          if (!sessionAbortRef.current || sessionAbortRef.current.signal.aborted) return;
+          void pullFromSheetRef.current?.(true);
+        }, ms);
+        softRetryTimersRef.current.push(id);
+      });
+      return;
+    }
+    setSheetSyncError(msg);
+  }, [clearSoftRetries, storeRef]);
 
   const patchCloudUpdatedAt = useCallback((updatedAt) => {
     if (!updatedAt) return;
@@ -116,10 +153,12 @@ export function useSheetSync({
     patchCloudUpdatedAt(remote.updatedAt);
     setSheetSyncAt(remote.updatedAt);
     setSheetSyncError('');
+    setSheetSyncNotice('');
+    clearSoftRetries();
     const dept = remote.payload.departments?.[0];
     if ((dept?.staff?.length || 0) > 0) sheetHydratedRef.current = true;
     return true;
-  }, [ensureSheets, patchCloudUpdatedAt, setStore]);
+  }, [clearSoftRetries, ensureSheets, patchCloudUpdatedAt, setStore]);
 
   const refreshSyncBlockerNotice = useCallback(() => {
     if (!isSheetBackend() || !getSpreadsheetId()) return;
@@ -157,10 +196,10 @@ export function useSheetSync({
         if (did) {
           setSheetSyncNotice('');
           setSheetSyncError('');
+          clearSoftRetries();
         }
       } catch (error) {
-        if (isBridgeAbortError(error)) return;
-        setSheetSyncError(error?.message || 'Không kéo được dữ liệu từ Sheet.');
+        reportBridgeFailure(error);
       }
     })();
     pullInFlightRef.current = run;
@@ -169,7 +208,17 @@ export function useSheetSync({
     } finally {
       if (pullInFlightRef.current === run) pullInFlightRef.current = null;
     }
-  }, [applyRemotePayload, refreshSyncBlockerNotice, storeRef, syncAuthReady]);
+  }, [
+    applyRemotePayload,
+    clearSoftRetries,
+    refreshSyncBlockerNotice,
+    reportBridgeFailure,
+    storeRef,
+    syncAuthReady,
+  ]);
+
+  applyRemotePayloadRef.current = applyRemotePayload;
+  pullFromSheetRef.current = pullFromSheet;
 
   useEffect(() => {
     if (!isSheetBackend() || accountLoading || !getSpreadsheetId()) return;
@@ -212,11 +261,12 @@ export function useSheetSync({
     syncAuthReady,
   ]);
 
-  // Profile + bootstrap vs pull sau login / đổi sổ
+  // Profile + bootstrap vs pull sau login / đổi sổ / F5
   useEffect(() => {
     if (!isSheetBackend() || accountLoading || !syncAuthReady || !getSpreadsheetId()) {
       sessionAbortRef.current?.abort();
       sessionAbortRef.current = null;
+      clearSoftRetries();
       return undefined;
     }
     sessionAbortRef.current?.abort();
@@ -230,46 +280,58 @@ export function useSheetSync({
           refreshSyncBlockerNotice();
           return;
         }
-        const profile = await fetchSheetProfile({ signal: ac.signal });
-        if (cancelled || ac.signal.aborted) return;
-        if (profile?.bootstrapEligible) {
-          bootstrapCheckedRef.current = true;
-          setBootstrapOpen(true);
-          return;
+        const hasCache = localStoreHasUsableSheetCache(storeRef.current);
+        const hasMeta = Boolean(getCloudMeta().updatedAt);
+        // F5 khoa đã có dữ liệu: bỏ getProfile (bớt 1 round-trip Apps Script cold).
+        const skipProfile = hasCache && hasMeta && !forcePullRef.current;
+
+        if (!skipProfile) {
+          const profile = await fetchSheetProfile({ signal: ac.signal });
+          if (cancelled || ac.signal.aborted) return;
+          if (profile?.bootstrapEligible) {
+            bootstrapCheckedRef.current = true;
+            setBootstrapOpen(true);
+            return;
+          }
         }
         bootstrapCheckedRef.current = true;
-        if (forcePullRef.current || !getCloudMeta().updatedAt) {
+        if (hasCache) sheetHydratedRef.current = true;
+
+        if (forcePullRef.current || !hasMeta) {
           const remote = await pullScheduleStore(storeRef.current, { signal: ac.signal });
           if (cancelled || ac.signal.aborted) return;
           if (!remote?.payload?.departments) {
             setSheetSyncNotice('Không đọc được dữ liệu từ Sheet — không ghi đè. Kiểm tra tab NhanSu/Task.');
             return;
           }
-          applyRemotePayload(remote, forcePullRef.current || !getCloudMeta().updatedAt);
+          applyRemotePayloadRef.current?.(remote, forcePullRef.current || !hasMeta);
           if (forcePullRef.current) forcePullRef.current = false;
           setSheetSyncError('');
+          setSheetSyncNotice('');
         } else {
-          await pullFromSheet(forcePullRef.current);
+          await pullFromSheetRef.current?.(false);
         }
       } catch (error) {
         if (cancelled || isBridgeAbortError(error)) return;
-        setSheetSyncError(error?.message || 'Lỗi đồng bộ Sheet.');
+        reportBridgeFailure(error);
         if (forcePullRef.current) forcePullRef.current = false;
       }
     })();
     return () => {
       cancelled = true;
       ac.abort();
+      clearSoftRetries();
       if (sessionAbortRef.current === ac) sessionAbortRef.current = null;
     };
+    // Cố ý không phụ thuộc applyRemotePayload/pullFromSheet — tránh abort giữa chừng khi F5.
   }, [
     accountLoading,
     syncAuthReady,
     accountEmail,
     sheetConnectionRevision,
-    applyRemotePayload,
-    pullFromSheet,
+    clearSoftRetries,
     refreshSyncBlockerNotice,
+    reportBridgeFailure,
     storeRef,
   ]);
 

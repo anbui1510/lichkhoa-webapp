@@ -6,6 +6,7 @@ import {
   isRetryableBridgeNetworkError,
   sleepMs,
 } from './bridgeRetry';
+import { enqueueBridgeJob } from './bridgeQueue';
 
 export {
   BRIDGE_FETCH_MAX_ATTEMPTS,
@@ -14,6 +15,7 @@ export {
   isBridgeAbortError,
   isRetryableBridgeNetworkError,
   sleepMs,
+  localStoreHasUsableSheetCache,
 } from './bridgeRetry';
 
 const BRIDGE_URL = import.meta.env.VITE_SHEET_BRIDGE_URL || '';
@@ -63,7 +65,7 @@ function abortBridgeError() {
   return err;
 }
 
-async function postBridge(body, { signal } = {}) {
+async function postBridgeOnce(body, { signal } = {}) {
   if (!BRIDGE_URL) {
     const err = new Error('Chưa cấu hình VITE_SHEET_BRIDGE_URL.');
     err.status = 503;
@@ -94,6 +96,8 @@ async function postBridge(body, { signal } = {}) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ ...body, idToken: token }),
         signal,
+        credentials: 'omit',
+        mode: 'cors',
       });
     } catch (error) {
       if (isBridgeAbortError(error)) throw abortBridgeError();
@@ -121,6 +125,10 @@ async function postBridge(body, { signal } = {}) {
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
+    // Google hay trả HTML 403 (không CORS) → fetch đã throw; nếu lọt được HTML thì coi mạng tạm.
+    if (/<!DOCTYPE html/i.test(text) || /ppConfig/i.test(text)) {
+      throw networkBridgeError(new Error('Bridge trả HTML thay vì JSON'));
+    }
     data = { error: text || 'Phản hồi không hợp lệ.' };
   }
   if (!response.ok || data?.error) {
@@ -129,6 +137,10 @@ async function postBridge(body, { signal } = {}) {
     throw err;
   }
   return data;
+}
+
+async function postBridge(body, opts = {}) {
+  return enqueueBridgeJob(() => postBridgeOnce(body, opts));
 }
 
 export const sheetBridge = {

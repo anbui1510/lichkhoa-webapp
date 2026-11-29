@@ -4,6 +4,7 @@ import {
   bridgeRetryDelayMs,
   isBridgeAbortError,
   isRetryableBridgeNetworkError,
+  localStoreHasUsableSheetCache,
   BRIDGE_FETCH_BASE_DELAY_MS,
 } from '../src/features/sheetSync/bridgeRetry.js';
 
@@ -29,5 +30,12 @@ describe('F-304 bridge retry helpers', () => {
     assert.equal(bridgeRetryDelayMs(0), BRIDGE_FETCH_BASE_DELAY_MS);
     assert.equal(bridgeRetryDelayMs(1), BRIDGE_FETCH_BASE_DELAY_MS * 2);
     assert.equal(bridgeRetryDelayMs(2), BRIDGE_FETCH_BASE_DELAY_MS * 4);
+  });
+
+  it('TC-F304-47: local cache usable khi có staff/tasks', () => {
+    assert.equal(localStoreHasUsableSheetCache({ departments: [{ staff: [{ id: 'a' }] }] }), true);
+    assert.equal(localStoreHasUsableSheetCache({ departments: [{ tasks: [{ id: 't' }] }] }), true);
+    assert.equal(localStoreHasUsableSheetCache({ departments: [{ staff: [], tasks: [] }] }), false);
+    assert.equal(localStoreHasUsableSheetCache(null), false);
   });
 });
