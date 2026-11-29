@@ -70,6 +70,10 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-27 | LichTuan | Persist `cath_meta` (cathRoles + cathGrid) giống `room_meta` |
 | BR-304-28 | LichNghi/LichHoc export | Backfill `shortName` từ `staffId`; import merge giữ tên local khi Sheet trống cột tên |
 | BR-304-29 | Pull (kể cả force) | Vẫn merge staff/tasks/leave/monthLayout khi mark còn TTL |
+| BR-304-30 | Import `week_cell` | Chỉ đổ vào `sh.grid` khi `weekStart` = `startDate` đang mở; tuần khác → `weeks[weekStart]`; export **không** gửi lại `weeks[startDate]` |
+| BR-304-31 | `weekGridAt` còn TTL | `mergeWeekViewCursor` giữ local `grid`/`weeks`; hết TTL lấy remote (sau BR-304-30) |
+| BR-304-32 | pagehide / đổi tab sheet | `flushStore` — localStorage + push Sheet ngay (không chờ debounce 800ms) |
+| BR-304-33 | F5 reset view | `resetActiveSheetView` chuyển tuần như `openWeek` (snapshot cũ → `weeks`, load `weeks[monday]` hoặc lưới trống) |
 
 ## Test cases
 
@@ -79,6 +83,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-02 | NhanSu round-trip | staff + access khớp |
 | TC-F304-03 | Task round-trip | tasks khớp |
 | TC-F304-04 | week_cell round-trip | grid cell khớp |
+| TC-F304-04b | Hai tuần + snapshot stale cùng `startDate` | Active S = live; C trống; tuần trước giữ S/C; không import `weeks[active]` |
 | TC-F304-18 | room_meta round-trip | `roomTable` (tên phòng + BS chính/phụ) khớp trên tab LichTuan |
 | TC-F304-05 | setSpreadsheetConnection URL/ID | `getSpreadsheetId()` khớp |
 | TC-F304-07 | exportStoreToTabs staff rỗng + admin row bootstrap | NhanSu có header + admin `loginEmail` |

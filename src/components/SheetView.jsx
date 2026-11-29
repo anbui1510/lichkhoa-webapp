@@ -31,7 +31,7 @@ import { attachCellDragSwap } from '../logic/cellDragSwap';
 import { applySheetZoom, patchHotCells, watchSheetViewport } from '../logic/sheetViewport';
 import { taskForRole } from '../logic/taskMatch';
 import { buildSessionAlertRow, lockConflictMessages } from '../logic/warningResolve';
-import { buildWeekDays, missingFixedTaskMessages, normalizeWeekStartIso, weekGridHasContent } from '../logic/schedulerEngine';
+import { buildWeekDays, missingFixedTaskMessages, normalizeWeekStartIso } from '../logic/schedulerEngine';
 import { leadingTask, orderCellText } from '../logic/cellOrder';
 import { canEdit, canSee, firstSheetPlan } from '../logic/access';
 import { traineeCovers, traineeOnWeek } from '../logic/traineePeriod';
@@ -312,7 +312,7 @@ export function SheetView({
   onUpdateNote,
   onUpdateBalance,
   onAutoSchedule,
-  onPourWeekFromMonth,
+  onFlushPersist,
   onPublishWeek,
   onUnpublishWeek,
   weekPublished = true,
@@ -355,7 +355,6 @@ export function SheetView({
   const weekSizeRef = useRef({ cols: null, rows: null });
   const uiRef = useRef({});
   const [plan, setPlan] = useState('week');
-  const prevPlanRef = useRef('week');
   const [monthGroupKeys, setMonthGroupKeys] = useState(null);
   const [warm, setWarm] = useState({ month: false, leave: false, study: false });
   const [longNonce, setLongNonce] = useState(0);
@@ -1034,27 +1033,6 @@ export function SheetView({
   }, [actor, plan]);
 
   useEffect(() => {
-    const visibleWeek = canSee(actor, 'week');
-    const visibleMonth = canSee(actor, 'month');
-    const active = visibleWeek && plan === 'week'
-      ? 'week'
-      : (visibleMonth && plan === 'month' ? 'month' : plan);
-    const prev = prevPlanRef.current;
-    // Chỉ auto-pour tháng→tuần khi lưới tuần đang trống — không ghi đè sửa tay / lịch đã xếp.
-    if (
-      prev === 'month'
-      && active === 'week'
-      && !weekMasked
-      && canEdit(actor, 'week')
-      && onPourWeekFromMonth
-      && !weekGridHasContent(scheduleData.grid)
-    ) {
-      onPourWeekFromMonth();
-    }
-    prevPlanRef.current = active;
-  }, [plan, actor, onPourWeekFromMonth, weekMasked, scheduleData.grid]);
-
-  useEffect(() => {
     const hot = hotInstanceRef.current;
     if (!hot) return undefined;
     if (plan !== 'week') {
@@ -1146,8 +1124,14 @@ export function SheetView({
   const bookLocked = !canEdit(actor, 'week') && !canEdit(actor, 'month');
 
   const openPlan = (id) => {
+    try {
+      hotInstanceRef.current?.finishEditing?.(false);
+    } catch {
+      /* HOT chưa sẵn */
+    }
     setPlan(id);
     if (id !== 'week') setWarm(prev => (prev[id] ? prev : { ...prev, [id]: true }));
+    queueMicrotask(() => onFlushPersist?.());
   };
 
   return (

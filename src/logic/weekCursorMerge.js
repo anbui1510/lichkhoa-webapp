@@ -1,6 +1,7 @@
 import { isDeptEntriesFresh } from './deptEntriesFresh.js';
 import { isMonthLayoutFresh } from './monthLayoutFresh.js';
 import { isRoomTableFresh } from './roomTableFresh.js';
+import { isWeekGridFresh } from './weekGridFresh.js';
 
 const MONTH_LAYOUT_FIELDS = [
   'monthRoles',
@@ -93,16 +94,23 @@ export function mergeWeekViewCursor(localStore, remoteStore) {
   if (!localStore || !remoteStore) return remoteStore;
 
   return mergeActiveSheetFields(localStore, remoteStore, (localSheet, remoteSheet) => {
+    const keepWeek = isWeekGridFresh();
     const next = {
       startDate: localSheet.startDate ?? remoteSheet?.startDate,
-      grid: localSheet.grid ?? remoteSheet?.grid,
-      warnings: localSheet.warnings,
-      roomWarnings: localSheet.roomWarnings,
-      buGrants: localSheet.buGrants,
-      buPosted: localSheet.buPosted,
-      leaveCuts: localSheet.leaveCuts,
-      publishStatus: localSheet.publishStatus,
-      weeks: { ...(remoteSheet?.weeks || {}), ...(localSheet.weeks || {}) },
+      grid: keepWeek
+        ? (localSheet.grid ?? remoteSheet?.grid)
+        : (remoteSheet?.grid ?? localSheet.grid),
+      warnings: keepWeek ? localSheet.warnings : (remoteSheet?.warnings ?? localSheet.warnings),
+      roomWarnings: keepWeek ? localSheet.roomWarnings : (remoteSheet?.roomWarnings ?? localSheet.roomWarnings),
+      buGrants: keepWeek ? localSheet.buGrants : (remoteSheet?.buGrants ?? localSheet.buGrants),
+      buPosted: keepWeek ? localSheet.buPosted : (remoteSheet?.buPosted ?? localSheet.buPosted),
+      leaveCuts: keepWeek ? localSheet.leaveCuts : (remoteSheet?.leaveCuts ?? localSheet.leaveCuts),
+      publishStatus: keepWeek
+        ? localSheet.publishStatus
+        : (remoteSheet?.publishStatus ?? localSheet.publishStatus),
+      weeks: keepWeek
+        ? { ...(remoteSheet?.weeks || {}), ...(localSheet.weeks || {}) }
+        : { ...(localSheet.weeks || {}), ...(remoteSheet?.weeks || {}) },
     };
     next.monthKey = localSheet.monthKey ?? null;
     next.leaveMonthKey = localSheet.leaveMonthKey ?? null;

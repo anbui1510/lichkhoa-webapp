@@ -46,7 +46,7 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-13 | Task TT/TTCC → dòng tháng / hàng cath | `monthRoleFromTask` gắn `tt_chinh`/`tt_phu`/`ttcc` (không `role_<id>`); cath `role_*`+label TT đọc lại `tt_chinh` |
 | BR-201-11 | Sau auto-schedule | `loadData` HOT chỉ khi `autoScheduleAt` đổi — không khóa/ghi đè ô đang sửa |
 | BR-201-12 | Sửa Bù/Phép trên lưới tuần | Lưu staff + `markStaffEdit` (không bị pull Sheet ghi đè) |
-| BR-201-14 | Đổi tab Tháng → Tuần | Chỉ auto-pour nếu lưới tuần **trống**; đã có nội dung / sửa tay thì giữ nguyên (không `generateWeeklySchedule`) |
+| BR-201-14 | Đổi tab Tháng → Tuần | **Không** auto-pour — chỉ nút «Tự động xếp lịch» (có confirm). `finishEditing` + `flushStore` trước khi đổi tab để ô đang sửa kịp ghi store/Sheet |
 | BR-201-15 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` — quiet pull + vẫn push Sheet dù remote `_meta` mới hơn |
 
 ## Test cases (manual / future automated)

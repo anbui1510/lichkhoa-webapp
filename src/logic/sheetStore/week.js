@@ -25,6 +25,17 @@ function cathPayload(sheet) {
   };
 }
 
+function ensureDayCell(bucket, staffId, dayIndex) {
+  if (!bucket[staffId]) bucket[staffId] = [];
+  while (bucket[staffId].length <= dayIndex) {
+    bucket[staffId].push({ S: '', R: '', C: '', T: '' });
+  }
+  if (!bucket[staffId][dayIndex] || typeof bucket[staffId][dayIndex] !== 'object') {
+    bucket[staffId][dayIndex] = { S: '', R: '', C: '', T: '' };
+  }
+  return bucket[staffId][dayIndex];
+}
+
 /** TC-F304-04 — week grid cells */
 export function importWeekRows(rows) {
   const objs = rowsToObjects(rows, WEEK_HEADERS);
@@ -92,22 +103,17 @@ export function importWeekRows(rows) {
       });
     }
     const sh = sheetMeta.get(sheetId);
-    const gridKey = weekStart && sh.weeks?.[weekStart] ? weekStart : 'active';
-    if (gridKey === 'active') {
-      if (!sh.grid[staffId]) sh.grid[staffId] = [];
-      while (sh.grid[staffId].length <= dayIndex) sh.grid[staffId].push({ S: '', R: '', C: '', T: '' });
-      if (!sh.grid[staffId][dayIndex] || typeof sh.grid[staffId][dayIndex] !== 'object') {
-        sh.grid[staffId][dayIndex] = { S: '', R: '', C: '', T: '' };
-      }
-      sh.grid[staffId][dayIndex][slot] = value;
-    } else {
-      if (!sh.weeks[weekStart]) sh.weeks[weekStart] = { grid: {} };
-      if (!sh.weeks[weekStart].grid[staffId]) sh.weeks[weekStart].grid[staffId] = [];
-      while (sh.weeks[weekStart].grid[staffId].length <= dayIndex) {
-        sh.weeks[weekStart].grid[staffId].push({ S: '', R: '', C: '', T: '' });
-      }
-      sh.weeks[weekStart].grid[staffId][dayIndex][slot] = value;
+    const activeStart = normalizeWeekStartIso(sh.startDate);
+    const targetWeek = weekStart || activeStart;
+    if (!targetWeek) return;
+    // Chỉ đổ vào sh.grid khi weekStart khớp tuần đang mở — tuần khác vào weeks[weekStart].
+    const intoActive = Boolean(activeStart && targetWeek === activeStart);
+    if (intoActive) {
+      ensureDayCell(sh.grid, staffId, dayIndex)[slot] = value;
+      return;
     }
+    if (!sh.weeks[targetWeek]) sh.weeks[targetWeek] = { grid: {} };
+    ensureDayCell(sh.weeks[targetWeek].grid, staffId, dayIndex)[slot] = value;
   });
 
   const sheets = [...sheetMeta.values()].map((sh) => {
@@ -158,8 +164,11 @@ export function exportWeekRows(deptSheets) {
         });
       });
     };
+    const activeStart = normalizeWeekStartIso(sh.startDate);
     pushGrid(sh.grid, sh.startDate);
+    // Không export lại weeks[startDate] — tránh snapshot cũ đè live grid khi import.
     Object.entries(sh.weeks || {}).forEach(([weekStart, saved]) => {
+      if (normalizeWeekStartIso(weekStart) === activeStart) return;
       pushGrid(saved?.grid, weekStart);
     });
     const roomPayload = roomTablePayload(sh.roomTable);
