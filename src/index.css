@@ -767,12 +767,32 @@ button, input, select, textarea {
   background: #fff7ed;
   color: #9a3412;
   font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 .week-draft-banner--mod {
   border-color: #93c5fd;
   background: #eff6ff;
   color: #1e40af;
+}
+
+.week-draft-banner__publish {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #166534;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.week-draft-banner__publish:hover {
+  background: #14532d;
 }
 
 .download-menu--toolbar {

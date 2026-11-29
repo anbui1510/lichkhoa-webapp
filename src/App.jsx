@@ -92,7 +92,8 @@ import {
   shouldMaskWeekForViewer,
   WEEK_STATUS_DRAFT,
   WEEK_STATUS_PUBLISHED,
-  withWeekPublishStatus
+  withWeekPublishStatus,
+  canManageWeekPublish,
 } from './logic/weekPublish';
 import { formatLockAtLabel, isLeaveWindowOpen } from './logic/editWindows';
 import { canMutateLeaveEntry, resolveActorLeaveKeys } from './logic/leaveOwnership';
@@ -673,7 +674,8 @@ export function App() {
     const role = String(account.user?.role || '');
     return role === 'User' && leaveWindowOpen && useF210SoT;
   })();
-  const canManagePublish = isModOrAdminRole;
+  // F-212: Public/Unpublish — Admin/Mod server role hoặc actor admin (local / staff accessRole).
+  const canManagePublish = canManageWeekPublish(account.user, actor);
   const canManageLeaveLock = isModOrAdminRole || actor.kind === 'admin';
   const leaveLockedForMember = actor.kind === 'member' && !leaveWindowOpen;
   const leaveLockBanner = {
