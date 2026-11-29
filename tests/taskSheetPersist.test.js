@@ -148,6 +148,33 @@ test('TC-F218-08: header Task — locksJson rồi display/warn/rotate/categoryLa
   ]);
 });
 
+test('TC-F218-09: copy draft → export giữ session/blocker/triggerRT', () => {
+  // Giả lập object sau handleSave (new + fromDraft + payload editor).
+  const copied = {
+    id: 'task_copy',
+    code: 'TN2',
+    name: 'Trực Ngày',
+    category: 'THUONG_TRUC',
+    session: 'SANG',
+    blocker: true,
+    triggerRT: false,
+    delta: 0,
+    scope: 'week',
+    display: 'both',
+    warn: true,
+    rotate: false,
+    owners: [],
+    ownerOrder: [],
+    fixedDays: [],
+    fixedSlots: [],
+    locks: [],
+  };
+  const back = importTaskRows(exportTaskRows([copied]));
+  assert.equal(back[0].session, 'SANG');
+  assert.equal(back[0].blocker, true);
+  assert.equal(back[0].triggerRT, false);
+});
+
 test('TC-F201-CATH-20: hàng phân tách ghi «Lịch chuyên môn»', () => {
   const row = blankWeekSeparatorRow(5);
   assert.equal(row[0], WEEK_SPECIALTY_SECTION_LABEL);

@@ -53,6 +53,7 @@ Mọi thuộc tính trong **Sửa Task** (Quản lý Task) ghi lên Google Sheet
 | BR-218-06 | Sửa Task / nhóm | `markTaskEdit` + `flushStore` ngay; pull TTL giữ `tasks` **và** `customCategories` local |
 | BR-218-07 | Bridge `skipped` có `Task` khi đang có tasks | FE báo lỗi rõ (không im lặng chỉ local) |
 | BR-218-08 | Cột Hiển thị trên Sheet | Header đúng tên **`display`** (sau `locksJson`); giá trị `week`/`lower`/`both` |
+| BR-218-09 | Thêm mới / sao chép Task | Giữ `session`/`blocker`/`triggerRT`/`delta` (seed) lên object lưu → Sheet; task trống mới mặc định `SANG_CHIEU` / blocker true |
 
 ## Test cases
 
@@ -66,6 +67,7 @@ Mọi thuộc tính trong **Sửa Task** (Quản lý Task) ghi lên Google Sheet
 | TC-F218-06 | `mergeTasksOnPull` `tasksAt` fresh | giữ `customCategories` local |
 | TC-F218-07 | `assertCriticalSheetTabsWritten` Task skipped | throw 403 |
 | TC-F218-08 | Header export Task | `locksJson` rồi `display`,`warn`,`rotate`,`categoryLabel` |
+| TC-F218-09 | Copy task → Sheet | `session`/`blocker`/`triggerRT` còn trên export |
 | TC-F201-CATH-13 | Merge hàng phân tách | colspan full; ô đầu «Lịch chuyên môn» |
 | TC-F201-CATH-20 | `blankWeekSeparatorRow` | nhãn «Lịch chuyên môn» |
 
