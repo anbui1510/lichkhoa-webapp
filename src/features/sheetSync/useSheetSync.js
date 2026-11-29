@@ -26,6 +26,7 @@ import { mergeStoreStaffLoginEmails } from '../../logic/sheetStore/staffIdentity
 import { hasPendingSheetEdits, isEditQuietPeriod } from '../../logic/pendingSheetEdits.js';
 import { hasSheetPreviewSession } from '../account/previewSession';
 import { getGoogleIdToken } from './googleIdToken';
+import { isBridgeAbortError } from './bridgeRetry';
 
 const PULL_INTERVAL_MS = 45_000;
 
@@ -53,6 +54,9 @@ export function useSheetSync({
   const sheetHydratedRef = useRef(false);
   const pushInFlightRef = useRef(false);
   const pushAgainRef = useRef(false);
+  /** Hủy fetch bridge khi logout / đổi phiên — tránh chồng request Apps Script. */
+  const sessionAbortRef = useRef(null);
+  const pullInFlightRef = useRef(null);
 
   const patchCloudUpdatedAt = useCallback((updatedAt) => {
     if (!updatedAt) return;
@@ -136,13 +140,34 @@ export function useSheetSync({
       refreshSyncBlockerNotice();
       return;
     }
+    if (pullInFlightRef.current) {
+      try {
+        await pullInFlightRef.current;
+      } catch {
+        /* lỗi đã xử lý ở lần pull trước */
+      }
+      if (!force && !forcePullRef.current) return;
+    }
+    const signal = sessionAbortRef.current?.signal;
+    const run = (async () => {
+      try {
+        const remote = await pullScheduleStore(storeRef.current, { signal });
+        const did = applyRemotePayload(remote, force || forcePullRef.current);
+        if (forcePullRef.current) forcePullRef.current = false;
+        if (did) {
+          setSheetSyncNotice('');
+          setSheetSyncError('');
+        }
+      } catch (error) {
+        if (isBridgeAbortError(error)) return;
+        setSheetSyncError(error?.message || 'Không kéo được dữ liệu từ Sheet.');
+      }
+    })();
+    pullInFlightRef.current = run;
     try {
-      const remote = await pullScheduleStore(storeRef.current);
-      const did = applyRemotePayload(remote, force || forcePullRef.current);
-      if (forcePullRef.current) forcePullRef.current = false;
-      if (did) setSheetSyncNotice('');
-    } catch (error) {
-      setSheetSyncError(error?.message || 'Không kéo được dữ liệu từ Sheet.');
+      await run;
+    } finally {
+      if (pullInFlightRef.current === run) pullInFlightRef.current = null;
     }
   }, [applyRemotePayload, refreshSyncBlockerNotice, storeRef, syncAuthReady]);
 
@@ -190,17 +215,23 @@ export function useSheetSync({
   // Profile + bootstrap vs pull sau login / đổi sổ
   useEffect(() => {
     if (!isSheetBackend() || accountLoading || !syncAuthReady || !getSpreadsheetId()) {
+      sessionAbortRef.current?.abort();
+      sessionAbortRef.current = null;
       return undefined;
     }
+    sessionAbortRef.current?.abort();
+    const ac = new AbortController();
+    sessionAbortRef.current = ac;
     let cancelled = false;
+    setSheetSyncError('');
     (async () => {
       try {
         if (!(await canSyncScheduleStore())) {
           refreshSyncBlockerNotice();
           return;
         }
-        const profile = await fetchSheetProfile();
-        if (cancelled) return;
+        const profile = await fetchSheetProfile({ signal: ac.signal });
+        if (cancelled || ac.signal.aborted) return;
         if (profile?.bootstrapEligible) {
           bootstrapCheckedRef.current = true;
           setBootstrapOpen(true);
@@ -208,26 +239,28 @@ export function useSheetSync({
         }
         bootstrapCheckedRef.current = true;
         if (forcePullRef.current || !getCloudMeta().updatedAt) {
-          const remote = await pullScheduleStore(storeRef.current);
-          if (cancelled) return;
+          const remote = await pullScheduleStore(storeRef.current, { signal: ac.signal });
+          if (cancelled || ac.signal.aborted) return;
           if (!remote?.payload?.departments) {
             setSheetSyncNotice('Không đọc được dữ liệu từ Sheet — không ghi đè. Kiểm tra tab NhanSu/Task.');
             return;
           }
           applyRemotePayload(remote, forcePullRef.current || !getCloudMeta().updatedAt);
           if (forcePullRef.current) forcePullRef.current = false;
+          setSheetSyncError('');
         } else {
           await pullFromSheet(forcePullRef.current);
         }
       } catch (error) {
-        if (!cancelled) {
-          setSheetSyncError(error?.message || 'Lỗi đồng bộ Sheet.');
-        }
+        if (cancelled || isBridgeAbortError(error)) return;
+        setSheetSyncError(error?.message || 'Lỗi đồng bộ Sheet.');
         if (forcePullRef.current) forcePullRef.current = false;
       }
     })();
     return () => {
       cancelled = true;
+      ac.abort();
+      if (sessionAbortRef.current === ac) sessionAbortRef.current = null;
     };
   }, [
     accountLoading,
@@ -289,7 +322,9 @@ export function useSheetSync({
           setSheetSyncError('');
         }
       } catch (error) {
-        setSheetSyncError(error?.message || 'Không ghi được lên Sheet.');
+        if (!isBridgeAbortError(error)) {
+          setSheetSyncError(error?.message || 'Không ghi được lên Sheet.');
+        }
       } finally {
         pushInFlightRef.current = false;
         if (pushAgainRef.current) {

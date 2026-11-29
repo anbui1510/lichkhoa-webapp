@@ -15,18 +15,18 @@ import { hasPendingSheetEdits } from '../../logic/pendingSheetEdits.js';
 import { scheduleApi } from './scheduleApi';
 
 /** @returns {Promise<{ payload: object, updatedAt: string } | null>} */
-export async function pullScheduleStore(baseStore = null) {
+export async function pullScheduleStore(baseStore = null, opts = {}) {
   if (isSheetBackend()) {
     const spreadsheetId = getSpreadsheetId();
     if (!spreadsheetId) return null;
-    const remote = await sheetBridge.pull(spreadsheetId);
+    const remote = await sheetBridge.pull(spreadsheetId, opts);
     const payload = normalizeStore(importTabsToStore(remote.tabs || {}, baseStore));
     return { payload, updatedAt: remote.updatedAt || new Date().toISOString() };
   }
   return scheduleApi.get();
 }
 
-export async function pushScheduleStore(store) {
+export async function pushScheduleStore(store, opts = {}) {
   if (isSheetBackend()) {
     const spreadsheetId = getSpreadsheetId();
     if (!spreadsheetId) return null;
@@ -34,7 +34,7 @@ export async function pushScheduleStore(store) {
     if (!storeReadyForSheetPush(safe)) return null;
     const tabs = exportStoreToTabsForPush(safe);
     if (!Object.keys(tabs).length) return null;
-    const res = await sheetBridge.push(spreadsheetId, tabs);
+    const res = await sheetBridge.push(spreadsheetId, tabs, opts);
     return {
       updatedAt: res.updatedAt || new Date().toISOString(),
       written: res.written,
@@ -44,11 +44,11 @@ export async function pushScheduleStore(store) {
   return scheduleApi.put(store);
 }
 
-export async function bootstrapScheduleStore(store) {
+export async function bootstrapScheduleStore(store, opts = {}) {
   const spreadsheetId = getSpreadsheetId();
   if (!spreadsheetId) return null;
   const tabs = exportStoreToTabs(normalizeStore(store));
-  const res = await sheetBridge.bootstrap(spreadsheetId, tabs);
+  const res = await sheetBridge.bootstrap(spreadsheetId, tabs, opts);
   return { updatedAt: res.updatedAt || new Date().toISOString(), actor: res.actor };
 }
 
@@ -100,10 +100,10 @@ export async function pushScheduleStoreIfNotStale(store) {
   };
 }
 
-export async function fetchSheetProfile() {
+export async function fetchSheetProfile(opts = {}) {
   const spreadsheetId = getSpreadsheetId();
   if (!spreadsheetId) return null;
-  return sheetBridge.getProfile(spreadsheetId);
+  return sheetBridge.getProfile(spreadsheetId, opts);
 }
 
 export async function canSyncScheduleStore() {
