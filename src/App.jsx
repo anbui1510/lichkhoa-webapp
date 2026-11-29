@@ -103,8 +103,15 @@ import {
   openMonth,
   shouldMaskMonthForViewer,
   withMonthPublishStatus,
+  appendMonthAudit,
 } from './logic/monthPublish';
+import { appendAuditEvent } from './logic/auditLog';
+import {
+  createMonthSnapshot,
+  restoreMonthSnapshot,
+} from './logic/monthSnapshots';
 import { formatLockAtLabel, isLeaveWindowOpen, isMonthWindowOpen } from './logic/editWindows';
+import { MonthAuditPanel } from './components/MonthAuditPanel';
 import { canMutateLeaveEntry, resolveActorLeaveKeys } from './logic/leaveOwnership';
 import { ConfirmDialog, useConfirm } from './components/ConfirmDialog';
 import {
@@ -329,6 +336,7 @@ export function App() {
   const [cacheStatus, setCacheStatus] = useState(CACHE_STATUS.CACHE);
   const [syncHint, setSyncHint] = useState('');
   const [sheetConflictOpen, setSheetConflictOpen] = useState(false);
+  const [monthAuditOpen, setMonthAuditOpen] = useState(false);
   const [sheetBooted, setSheetBooted] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const sheetRevisionRef = useRef(0);
@@ -1050,20 +1058,95 @@ export function App() {
     account.user?.email || account.user?.fullName || account.user?.username || ''
   );
 
+  const patchStoreAuditAndSnapshots = (mutator) => {
+    setStore((prev) => {
+      const safe = ensureSheets(prev);
+      return ensureSheets(mutator(safe));
+    });
+  };
+
   const handlePublishMonth = () => {
     if (!canManagePublish) return;
-    updateActiveSheet(sh => withMonthPublishStatus(sh, MONTH_STATUS_PUBLISHED, {
-      by: auditActorLabel(),
-      action: 'publish_month'
-    }));
+    const by = auditActorLabel();
+    patchStoreAuditAndSnapshots((prev) => {
+      const st = prev.sheetsByDept[activeDept.id];
+      const sheets = st.sheets.map((sh) => {
+        if (sh.id !== activeSheet.id) return sh;
+        const published = withMonthPublishStatus(sh, MONTH_STATUS_PUBLISHED, {
+          by,
+          action: 'publish_month',
+        });
+        return published;
+      });
+      const publishedSheet = sheets.find((s) => s.id === activeSheet.id);
+      return {
+        ...prev,
+        sheetsByDept: { ...prev.sheetsByDept, [activeDept.id]: { ...st, sheets } },
+        monthSnapshots: createMonthSnapshot(prev.monthSnapshots, publishedSheet, {
+          by,
+          reason: 'publish',
+          monthKey: publishedSheet?.monthKey,
+        }),
+        auditEvents: appendAuditEvent(prev.auditEvents, {
+          by,
+          action: 'publish_month',
+          scope: 'month',
+          monthKey: publishedSheet?.monthKey || '',
+        }),
+      };
+    });
   };
 
   const handleUnpublishMonth = () => {
     if (!canManagePublish) return;
-    updateActiveSheet(sh => withMonthPublishStatus(sh, MONTH_STATUS_DRAFT, {
-      by: auditActorLabel(),
-      action: 'unpublish_month'
-    }));
+    const by = auditActorLabel();
+    patchStoreAuditAndSnapshots((prev) => {
+      const st = prev.sheetsByDept[activeDept.id];
+      const sheets = st.sheets.map((sh) => (
+        sh.id === activeSheet.id
+          ? withMonthPublishStatus(sh, MONTH_STATUS_DRAFT, { by, action: 'unpublish_month' })
+          : sh
+      ));
+      const nextSheet = sheets.find((s) => s.id === activeSheet.id);
+      return {
+        ...prev,
+        sheetsByDept: { ...prev.sheetsByDept, [activeDept.id]: { ...st, sheets } },
+        auditEvents: appendAuditEvent(prev.auditEvents, {
+          by,
+          action: 'unpublish_month',
+          scope: 'month',
+          monthKey: nextSheet?.monthKey || '',
+        }),
+      };
+    });
+  };
+
+  const handleRestoreMonthSnapshot = (snapshotId) => {
+    if (!canManagePublish) return;
+    const by = auditActorLabel();
+    patchStoreAuditAndSnapshots((prev) => {
+      const st = prev.sheetsByDept[activeDept.id];
+      const current = st.sheets.find((s) => s.id === activeSheet.id) || activeSheet;
+      const { sheet: restored, snapshots } = restoreMonthSnapshot(
+        current,
+        prev.monthSnapshots,
+        snapshotId,
+        { by }
+      );
+      const sheets = st.sheets.map((sh) => (sh.id === current.id ? restored : sh));
+      return {
+        ...prev,
+        sheetsByDept: { ...prev.sheetsByDept, [activeDept.id]: { ...st, sheets } },
+        monthSnapshots: snapshots,
+        auditEvents: appendAuditEvent(prev.auditEvents, {
+          by,
+          action: 'restore_month',
+          scope: 'month',
+          monthKey: restored.monthKey || '',
+          note: snapshotId,
+        }),
+      };
+    });
   };
 
   // Chạy engine xếp tuần — luôn sinh lại từ lịch tháng/nghỉ/task (không phụ thuộc lưới đang có).
@@ -1376,11 +1459,42 @@ export function App() {
   const handleSaveLeaveLock = useCallback(async (patch) => {
     setLeaveLockBusy(true);
     try {
+      const prevMonthLock = account.scheduleConfig?.monthLockAt;
       await account.saveLockWindows(patch);
+      if (Object.prototype.hasOwnProperty.call(patch || {}, 'monthLockAt')) {
+        const by = account.user?.email || account.user?.fullName || account.user?.username || '';
+        const lockingNow = patch.monthLockAt != null && patch.monthLockAt !== '';
+        setStore((prev) => {
+          const safe = ensureSheets(prev);
+          let monthSnapshots = safe.monthSnapshots;
+          const active = safe.sheetsByDept[activeDept.id]?.sheets?.find(
+            (s) => s.id === safe.sheetsByDept[activeDept.id]?.activeSheetId
+          );
+          // Snapshot khi khóa (có hạn mới và trước đó mở / khác)
+          if (lockingNow && String(prevMonthLock || '') !== String(patch.monthLockAt || '')) {
+            monthSnapshots = createMonthSnapshot(monthSnapshots, active, {
+              by,
+              reason: 'lock',
+              monthKey: active?.monthKey,
+            });
+          }
+          return ensureSheets({
+            ...safe,
+            monthSnapshots,
+            auditEvents: appendAuditEvent(safe.auditEvents, {
+              by,
+              action: lockingNow ? 'lock_month' : 'unlock_month',
+              scope: 'month',
+              monthKey: active?.monthKey || '',
+              note: patch.monthLockAt ? String(patch.monthLockAt) : '',
+            }),
+          });
+        });
+      }
     } finally {
       setLeaveLockBusy(false);
     }
-  }, [account]);
+  }, [account, activeDept?.id]);
 
   const handleWeekMerges = (weekMerges) => {
     if (!allow('week')) return;
@@ -1541,10 +1655,43 @@ export function App() {
 
   const handleUpdateMonthCell = (iso, roleKey, session, value) => {
     if (!monthEditAllowed) return;
-    updateActiveSheet(sh => ({
-      ...sh,
-      monthGrid: { ...(sh.monthGrid || {}), [sessionCellKey(iso, roleKey, session)]: value ?? '' }
-    }));
+    const cellKey = sessionCellKey(iso, roleKey, session);
+    const nextVal = value ?? '';
+    const by = auditActorLabel();
+    patchStoreAuditAndSnapshots((prev) => {
+      const st = prev.sheetsByDept[activeDept.id];
+      const current = st.sheets.find((s) => s.id === activeSheet.id);
+      if (!current) return prev;
+      const before = current.monthGrid?.[cellKey] ?? '';
+      if (String(before) === String(nextVal)) return prev;
+      let nextSheet = {
+        ...current,
+        monthGrid: { ...(current.monthGrid || {}), [cellKey]: nextVal },
+      };
+      nextSheet = {
+        ...nextSheet,
+        monthAuditLog: appendMonthAudit(current, {
+          by,
+          action: 'edit_month_cell',
+          monthKey: current.monthKey,
+          note: cellKey,
+        }),
+      };
+      const sheets = st.sheets.map((sh) => (sh.id === current.id ? nextSheet : sh));
+      return {
+        ...prev,
+        sheetsByDept: { ...prev.sheetsByDept, [activeDept.id]: { ...st, sheets } },
+        auditEvents: appendAuditEvent(prev.auditEvents, {
+          by,
+          action: 'edit_month_cell',
+          scope: 'month',
+          monthKey: current.monthKey || '',
+          cellKey,
+          before,
+          after: nextVal,
+        }),
+      };
+    });
   };
 
   const handleUpdateMonthCustomCell = (id, weekStart, slot, value) => {
@@ -2134,6 +2281,7 @@ export function App() {
       weekMasked={weekMasked}
       monthMasked={monthMasked}
       monthEditAllowed={monthEditAllowed}
+      onOpenMonthAudit={canManagePublish ? () => setMonthAuditOpen(true) : undefined}
       actor={actor}
       leaveLockBanner={leaveLockBanner}
       monthLockBanner={monthLockBanner}
@@ -2145,6 +2293,25 @@ export function App() {
       onSaveLeaveLock={handleSaveLeaveLock}
     />
   );
+
+  const mergedMonthAuditEvents = useMemo(() => {
+    const fromStore = Array.isArray(store.auditEvents) ? store.auditEvents : [];
+    const fromSheet = Array.isArray(activeSheet?.monthAuditLog)
+      ? activeSheet.monthAuditLog.map((e, i) => ({
+        id: e.id || `sheet_aud_${i}_${e.at}`,
+        at: e.at,
+        by: e.by,
+        action: e.action,
+        scope: 'month',
+        monthKey: e.monthKey || activeSheet.monthKey,
+        cellKey: '',
+        before: '',
+        after: '',
+        note: e.note || '',
+      }))
+      : [];
+    return [...fromStore, ...fromSheet];
+  }, [store.auditEvents, activeSheet?.monthAuditLog, activeSheet?.monthKey]);
 
   // F-102: chưa đăng nhập → chỉ hiện cổng đăng nhập
   if (account.loading) {
@@ -2389,6 +2556,17 @@ export function App() {
         {activeView === 'STAFF' && staffView}
         {activeView === 'TASKS' && tasksView}
       </main>
+
+      {canManagePublish && (
+        <MonthAuditPanel
+          open={monthAuditOpen}
+          onOpenChange={setMonthAuditOpen}
+          monthKey={activeSheet?.monthKey}
+          auditEvents={mergedMonthAuditEvents}
+          monthSnapshots={store.monthSnapshots}
+          onRestore={handleRestoreMonthSnapshot}
+        />
+      )}
     </div>
   );
 }

@@ -13,6 +13,8 @@ import {
 } from './task.js';
 import { metaObjectToRows, metaRowsToObject } from './tableUtils.js';
 import { exportWeekRows, importWeekRows } from './week.js';
+import { exportAuditRows, importAuditRows } from './audit.js';
+import { exportSnapshotRows, importSnapshotRows } from './snapshots.js';
 
 /**
  * @param {Record<string, string[][]>} tabs — tên tab → values (含 header)
@@ -26,6 +28,8 @@ export function importTabsToStore(tabs, baseStore = null) {
   const studyEntries = importStudyRows(tabs[SHEET_TABS.LICH_HOC] || [], staff);
   const weekBlock = importWeekRows(tabs[SHEET_TABS.LICH_TUAN] || []);
   const monthBySheet = importMonthRows(tabs[SHEET_TABS.LICH_THANG] || []);
+  const auditEvents = importAuditRows(tabs[SHEET_TABS.AUDIT] || []);
+  const monthSnapshots = importSnapshotRows(tabs[SHEET_TABS.MONTH_SNAPSHOTS] || []);
 
   const deptId = meta.activeDeptId || baseStore?.activeDeptId || 'dept_tim_mach';
   const prevDept = baseStore?.departments?.find((d) => d.id === deptId)
@@ -67,6 +71,8 @@ export function importTabsToStore(tabs, baseStore = null) {
     activeDeptId: deptId,
     departments: [department],
     sheetsByDept: { [deptId]: sheetsByDept[deptId] },
+    auditEvents: auditEvents.length ? auditEvents : asArray(baseStore?.auditEvents),
+    monthSnapshots: monthSnapshots.length ? monthSnapshots : asArray(baseStore?.monthSnapshots),
     _sheetMeta: { schemaVersion: SCHEMA_VERSION, updatedAt: meta.updatedAt || null },
   };
   return normalizeStore(merged);
@@ -96,5 +102,7 @@ export function exportStoreToTabs(store) {
     [SHEET_TABS.LICH_TUAN]: exportWeekRows(deptSheets),
     [SHEET_TABS.LICH_THANG]: exportMonthRows(deptSheets),
     [SHEET_TABS.DASHBOARD]: [['metric', 'staffId', 'label', 'value', 'updatedAt']],
+    [SHEET_TABS.AUDIT]: exportAuditRows(safe.auditEvents),
+    [SHEET_TABS.MONTH_SNAPSHOTS]: exportSnapshotRows(safe.monthSnapshots),
   };
 }

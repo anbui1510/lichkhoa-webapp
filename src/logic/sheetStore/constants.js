@@ -8,6 +8,8 @@ export const SHEET_TABS = {
   LICH_NGHI: 'LichNghi',
   LICH_HOC: 'LichHoc',
   DASHBOARD: 'Dashboard',
+  AUDIT: 'Audit',
+  MONTH_SNAPSHOTS: 'MonthSnapshots',
 };
 
 export const REQUIRED_TABS = [
@@ -57,3 +59,12 @@ export const WEEK_HEADERS = [
 ];
 
 export const MONTH_HEADERS = ['recordType', 'sheetId', 'monthKey', 'field', 'key', 'value'];
+
+/** F-219 */
+export const AUDIT_HEADERS = [
+  'id', 'at', 'by', 'action', 'scope', 'monthKey', 'cellKey', 'before', 'after', 'note',
+];
+
+export const SNAPSHOT_HEADERS = [
+  'id', 'at', 'by', 'monthKey', 'reason', 'payloadJson',
+];

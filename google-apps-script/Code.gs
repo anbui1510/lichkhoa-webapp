@@ -92,6 +92,11 @@ function doPost(e) {
         if (canSee_(actor, accessId)) tabs[tabName] = sheetValues_(ss, tabName);
       });
       tabs._meta = sheetValues_(ss, '_meta');
+      // F-219: Audit + MonthSnapshots chỉ Admin/Mod (actor.kind admin)
+      if (actor.kind === 'admin') {
+        tabs.Audit = sheetValues_(ss, 'Audit');
+        tabs.MonthSnapshots = sheetValues_(ss, 'MonthSnapshots');
+      }
       return jsonOut({ tabs: tabs, updatedAt: metaUpdatedAt_(ss), actor: actor });
     }
 
@@ -104,6 +109,16 @@ function doPost(e) {
         // F-218 / BR-304-43: ghi customCategories (và key _meta khác) — trước đây bỏ qua cả tab _meta.
         if (tabName === '_meta') {
           if (applyMetaFromPush_(ss, rows)) written.push('_meta');
+          return;
+        }
+        // F-219: chỉ admin ghi Audit / MonthSnapshots
+        if (tabName === 'Audit' || tabName === 'MonthSnapshots') {
+          if (actor.kind !== 'admin') {
+            skipped.push(tabName);
+            return;
+          }
+          writeSheet_(ss, tabName, rows);
+          written.push(tabName);
           return;
         }
         var accessId = TAB_ACCESS[tabName];
@@ -235,7 +250,7 @@ function ensureTabs_(ss) {
   REQUIRED_TABS.forEach(function (name) {
     if (!ss.getSheetByName(name)) ss.insertSheet(name);
   });
-  ['LichNghi', 'LichHoc', 'Dashboard'].forEach(function (name) {
+  ['LichNghi', 'LichHoc', 'Dashboard', 'Audit', 'MonthSnapshots'].forEach(function (name) {
     if (!ss.getSheetByName(name)) ss.insertSheet(name);
   });
 }
