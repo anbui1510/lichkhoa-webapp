@@ -27,3 +27,4 @@
 | 7 | Bridge retry + abort khi thoát/đăng nhập liên tục (BR-304-45/46) | [x] |
 | 8 | F5 soft-cache + queue + skip getProfile (BR-304-47) | [x] |
 | 9 | F5 im lặng khi cache fresh; không notice trừ Đồng bộ tay | [x] |
+| 10 | Same-origin `/api/sheet-bridge` + never-spam push (BR-304-48/49) | [x] |
