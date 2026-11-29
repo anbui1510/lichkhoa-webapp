@@ -82,6 +82,22 @@ test('TC-F201-CATH-05: monthRoleUsesCathRow khi có hàng cath explicit', () => 
   assert.equal(isCathOnlyRoleLabelOrKey('TTCC phụ/Rask/PM'), true);
 });
 
+test('TC-F201-CATH-05b: hàng cath legacy truc_chinh không chặn đổ thường trực lên hàng BS', () => {
+  const role = { key: 'truc_chinh', label: 'Trực Chính' };
+  const cathLegacy = [{
+    key: 'truc_chinh',
+    label: 'Trực Chính',
+    source: 'month',
+    monthKey: 'truc_chinh',
+    explicit: true,
+  }];
+  assert.equal(
+    monthRoleUsesCathRow(role, cathLegacy, [role], []),
+    false,
+    'THUONG_TRUC không thuộc nhóm cath-only dù còn hàng cath legacy',
+  );
+});
+
 test('TC-F201-CATH-08: scrubCathTokensFromWeekGrid gỡ TT khỏi hàng BS khi display lower', () => {
   const staff = [{ shortName: 'THỊNH' }];
   const tasks = [

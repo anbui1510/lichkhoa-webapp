@@ -36,6 +36,8 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-01 | 1 | Chủ nhật tuần trước VG → Thứ 2 sáng/chiều RT |
 | BR-201-17 | 1 | Nguồn VG Layer 1: **chỉ** lịch tháng buổi **Chiều/Tối** role mã hóa → VG (không đọc token VG cũ trên sheet tuần; TK1/TC Sáng ngày sau ≠ VG đêm trước) |
 | BR-201-02 | 2 | Copy roster tháng vào ô tuần khớp ngày; task “mã hóa vào gác” map sang mã cùng role |
+| BR-201-02b | 2 | Chỉ TT/TTCC (cath-only) bỏ pour hàng BS khi `display=lower` / có hàng cath; **thường trực** (truc_chinh/cot1…) luôn đổ hàng BS — hàng cath legacy cùng key **không** chặn Layer 2 |
+| BR-201-02c | 2 | `taskForRole`: khớp task qua `monthRoleFromTask` (vd. label «TT chính» ↔ code `TT`) khi thiếu `taskId` |
 | BR-201-03 | 3 | Nghỉ đăng ký — **từ chối** nếu ô đã từ roster tháng |
 | BR-201-04 | 4 | Lịch dạy đăng ký |
 | BR-201-05 | 5 | Pin bác sĩ trước; task tuần theo thứ tự Quản lý Task; task tháng / P, BÙ, CT, H không pour tuần |
@@ -73,6 +75,9 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-CATH-20 | `blankWeekSeparatorRow` | Nhãn Lịch chuyên môn |
 | TC-F201-12 | `readMonthCell` role `tc`, grid `truc_chinh` | Đọc được tên |
 | TC-F201-13 | Pour tuần roles=`tc` grid=`truc_chinh` | Ô BS có TN/VG (encode) + SN vẫn đổ |
+| TC-F201-18 | Cath legacy `truc_chinh` + không khớp task TC | Vẫn đổ TN/VG (+ SAPK) lên hàng BS |
+| TC-F201-19 | `tt_chinh` không `taskId`, task code `TT`, `display=both` | Ô BS có `TT` (không chỉ SAPK) |
+| TC-F201-CATH-05b | `monthRoleUsesCathRow(truc_chinh)` + cath legacy | `false` — không chặn thường trực |
 | TC-F201-CATH-14 | TT + cathGrid stub | Tên từ monthGrid |
 | TC-F201-CATH-15 | cath `role_task_tt` label TT | `monthKey`→`tt_chinh`, hiện tên tháng |
 | TC-F201-CATH-16 | remap `tt_chinh` nhưng `monthGrid` còn `role_*` | Vẫn hiện tên từ ô legacy |

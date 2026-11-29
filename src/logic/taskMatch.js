@@ -45,7 +45,7 @@ function taskForMonthDutyRole(role, tasks = []) {
   }) || null;
 }
 
-import { MONTH_ROLES } from './monthSchedule.js';
+import { MONTH_ROLES, monthRoleKeyAliases } from './monthSchedule.js';
 
 const TASK_CODE_MONTH_KEY = {
   tc: 'truc_chinh',
@@ -133,7 +133,20 @@ export function taskForRole(role, tasks = []) {
   const direct = matchTask(role.label, tasks);
   if (direct) return direct;
   const code = String(role.label || '').split(/\s*[—–−-]\s+/)[0];
-  if (code && code !== String(role.label || '').trim()) return matchTask(code, tasks);
+  if (code && code !== String(role.label || '').trim()) {
+    const byCode = matchTask(code, tasks);
+    if (byCode) return byCode;
+  }
+  // Label «TT chính» ↔ task code «TT» (monthRoleFromTask → tt_chinh).
+  const roleKey = String(role.key || '').trim();
+  if (roleKey) {
+    const aliases = new Set(monthRoleKeyAliases(roleKey));
+    const byPreset = (tasks || []).find((task) => {
+      const preset = monthRoleFromTask(task);
+      return preset?.key && aliases.has(preset.key);
+    });
+    if (byPreset) return byPreset;
+  }
   return null;
 }
 
