@@ -11,7 +11,7 @@ test('TC-F217-07: isCoreWardDoctor theo title/position', () => {
   assert.equal(isCoreWardDoctor({ title: 'Giảng viên', position: 'BS Cột 1' }), true);
 });
 
-test('TC-F211-20: HV trên Chính vẫn đổ BP nhưng roomWarnings thiếu BS chính khoa', () => {
+test('TC-F211-20: HV trên BP chính vẫn đổ BP — không cảnh báo thiếu', () => {
   const hv = { id: 'hv1', shortName: 'HV1', name: 'Hoc vien 1', title: 'Học viên', position: 'Hỗ trợ' };
   const staffList = [hv];
   const wardTask = {
@@ -48,14 +48,15 @@ test('TC-F211-20: HV trên Chính vẫn đổ BP nhưng roomWarnings thiếu BS 
     sessions: ['S', 'C'],
   });
   assert.ok(String(grid.HV1[0].S || '').includes('b2'), 'vẫn đổ b2 cho HV');
-  assert.ok(
-    (roomWarnings || []).some((line) => /bệnh phòng b2/i.test(line) && /không xếp được/i.test(line)),
-    `expected shortage warning, got ${JSON.stringify(roomWarnings)}`,
+  assert.equal(
+    (roomWarnings || []).filter((line) => /bệnh phòng b2/i.test(line) && /không xếp được/i.test(line)).length,
+    0,
+    `HV-only must not warn, got ${JSON.stringify(roomWarnings)}`,
   );
 
   const days = buildWeekDays('2026-11-30');
   const live = liveRoomShortageMessages({
-    grid,
+    grid: { HV1: [{ S: '', C: '' }] },
     staffList,
     days,
     sessions: ['S', 'C'],
@@ -66,7 +67,7 @@ test('TC-F211-20: HV trên Chính vẫn đổ BP nhưng roomWarnings thiếu BS 
     cathGrid: {},
     cathRoles: [],
   });
-  assert.ok(live.some((line) => /bệnh phòng b2/i.test(line)), `live shortage: ${JSON.stringify(live)}`);
+  assert.equal(live.length, 0, `HV-only live must be empty, got ${JSON.stringify(live)}`);
 });
 
 test('TC-F211-20b: BS Cột free trên Chính — không cảnh báo thiếu', () => {

@@ -17,9 +17,11 @@ export const ROOM_LABEL_ROOM = 'Tên bệnh phòng';
 export const ROOM_LABEL_PRIMARY = 'BS chính';
 export const ROOM_LABEL_DEPUTY_PREFIX = 'BS phụ';
 export const ROOM_LABEL_DOCTOR = 'BS';
+export const ROOM_LABEL_BP_PRIMARY = 'BP chính';
+export const ROOM_LABEL_BP_SUPPORT = 'BP hỗ trợ';
 
-/** Hàng 1 = BS; hàng 2 = Chính; hàng 3 = Hỗ trợ (ô ghi tên phòng). */
-export const DEFAULT_ROOM_LABELS = [ROOM_LABEL_DOCTOR, 'Chính', 'Hỗ trợ'];
+/** Hàng 1 = BS; hàng 2 = BP chính; hàng 3 = BP hỗ trợ (ô ghi tên phòng). */
+export const DEFAULT_ROOM_LABELS = [ROOM_LABEL_DOCTOR, ROOM_LABEL_BP_PRIMARY, ROOM_LABEL_BP_SUPPORT];
 
 function fold(value) {
   return String(value || '')
@@ -44,9 +46,21 @@ export function isPrimaryLabel(label) {
   return f.includes('bs chinh') || (f.startsWith('bs') && f.includes('chinh') && !f.includes('phu'));
 }
 
+export function isBpPrimaryRowLabel(label) {
+  const f = fold(label);
+  return f === 'chinh' || f === 'bp chinh' || f.startsWith('bp chinh');
+}
+
+export function isBpSupportRowLabel(label) {
+  const f = fold(label);
+  return f === 'ho tro' || f === 'ho-tro' || f === 'bp ho tro' || f.startsWith('bp ho tro')
+    || (f.includes('ho tro') && !f.includes('bs'));
+}
+
 export function isDeputyLabel(label) {
   const f = fold(label);
   if (f.includes('phu trach')) return false;
+  if (isBpSupportRowLabel(label)) return true;
   if (f.includes('ho tro') || f.includes('ho-tro') || f.includes('support')) return true;
   return f.includes('bs phu') || (f.includes('phu') && !f.includes('chinh'));
 }
@@ -82,11 +96,10 @@ export function isDoctorFirstRoomTable(table) {
   if (!labels.length) return false;
   if (isRoomNameLabel(labels[0])) return false;
   const head = fold(labels[0]);
-  const hasRoomRows = labels.some((label) => {
-    const f = fold(label);
-    return f === 'chinh' || f === 'ho tro' || f === 'ho-tro' || f.includes('ho tro');
-  });
-  // Nhãn mặc định BS / Chính / Hỗ trợ — luôn doctor-first (không migrate nhầm).
+  const hasRoomRows = labels.some((label) => (
+    isBpPrimaryRowLabel(label) || isBpSupportRowLabel(label)
+  ));
+  // Nhãn mặc định BS / BP chính / BP hỗ trợ — luôn doctor-first (không migrate nhầm).
   if ((head === 'bs' || head === '' || isLegacyDoctorLabel(labels[0])) && hasRoomRows) {
     return true;
   }
@@ -170,14 +183,15 @@ export function migrateRoomTableToPrimaryDeputy(table) {
   return migrateToDoctorFirstRoomTable(table);
 }
 
-/** Nhãn cột trái: giữ chữ user đã sửa; ô trống → mặc định BS / Chính / Hỗ trợ. */
+/** Nhãn cột trái: map Chính/Hỗ trợ cũ → BP chính/BP hỗ trợ; ô trống → mặc định mới. */
 export function resolveRoomRowLabels(existing) {
   const prev = existing || [];
-  return [
-    String(prev[0] || '').trim() || ROOM_LABEL_DOCTOR,
-    String(prev[1] || '').trim() || 'Chính',
-    String(prev[2] || '').trim() || 'Hỗ trợ',
-  ];
+  const row1 = String(prev[0] || '').trim() || ROOM_LABEL_DOCTOR;
+  const raw2 = String(prev[1] || '').trim();
+  const raw3 = String(prev[2] || '').trim();
+  const row2 = !raw2 || isBpPrimaryRowLabel(raw2) ? ROOM_LABEL_BP_PRIMARY : raw2;
+  const row3 = !raw3 || isBpSupportRowLabel(raw3) ? ROOM_LABEL_BP_SUPPORT : raw3;
+  return [row1, row2, row3];
 }
 
 /**
@@ -270,9 +284,9 @@ function splitRoomTokens(cell) {
 }
 
 /**
- * Đọc bảng doctor-first theo quy tắc Chính / Hỗ trợ:
- * - Hàng Chính: BS là primary của từng phòng trong ô
- * - Hàng Hỗ trợ: BS là deputy — placeWards đổ BP độc lập (không chờ primary khóa)
+ * Đọc bảng doctor-first theo quy tắc BP chính / BP hỗ trợ:
+ * - Hàng BP chính: BS cột là primary của từng phòng trong ô
+ * - Hàng BP hỗ trợ: BS cột là deputy (lượt 2 khi chính không xếp được)
  * @returns {{ room: string, primary: string, deputies: string[], col: number }[]}
  */
 export function roomDutiesOf(roomTable) {
@@ -381,17 +395,15 @@ function anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList) {
   ));
 }
 
-function coreHasRoom(grid, staffList, dayIndex, session, room, taskList) {
-  const needle = fold(room);
-  return asArray(staffList).some((person) => (
-    isCoreWardDoctor(person)
-    && cellTokens(grid, person, dayIndex, session, taskList).some((code) => fold(code) === needle)
-  ));
+function hasBpTaskOwners(person, wardTask) {
+  const owners = asArray(wardTask?.owners);
+  if (!owners.length) return true;
+  return owners.includes(person?.id);
 }
 
 /**
  * Cảnh báo thiếu BP live từ lưới tuần + bảng phòng (không cần chạy lại auto).
- * Khi chính + hỗ trợ đều bị khóa BP / nghỉ → «Bệnh phòng … không xếp được …».
+ * Lượt 1 BP chính → lượt 2 BP hỗ trợ; HV/Hỗ trợ không phát cảnh báo; gộp nhiều phòng một dòng.
  */
 export function liveRoomShortageMessages({
   grid,
@@ -427,44 +439,58 @@ export function liveRoomShortageMessages({
     slotsByDay.set(slot.day, list);
   });
 
-  const messages = [];
+  const extras = { monthGrid, monthRoles, cathGrid, cathRoles, days: dayList };
+  const missBuckets = new Map();
+
   duties.forEach(({ room, primary, deputies }) => {
     if (!room) return;
-    const ordered = [
-      ...matchStaffNames(primary, staffList),
-      ...(deputies || []).flatMap((name) => matchStaffNames(name, staffList)),
-    ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
-    if (!ordered.length) return;
-    const coreOrdered = ordered.filter((person) => isCoreWardDoctor(person));
-    const warnPool = coreOrdered.length ? coreOrdered : ordered;
+    const primaryPeople = matchStaffNames(primary, staffList);
+    const deputyPeople = (deputies || [])
+      .flatMap((name) => matchStaffNames(name, staffList))
+      .filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
+    if (!primaryPeople.length && !deputyPeople.length) return;
+    if (![...primaryPeople, ...deputyPeople].some((person) => isCoreWardDoctor(person))) return;
 
-    const extras = { monthGrid, monthRoles, cathGrid, cathRoles, days: dayList };
     slotsByDay.forEach((useSessions, dayIndex) => {
       const day = dayList[dayIndex];
       if (!day) return;
-      // BR-211-20: có phòng trên lưới nhờ HV/Hỗ trợ vẫn thiếu nếu không có BS chính khoa free/có phòng.
       const missed = useSessions.filter((session) => {
-        if (coreHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
-        if (coreOrdered.length) {
-          return !coreOrdered.some((person) => (
-            !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
-          ));
-        }
-        // Không có BS chính khoa trên bảng phòng — chỉ HV/Hỗ trợ: luôn thiếu (dù đã đổ phòng).
-        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return true;
-        return !ordered.some((person) => (
-          !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
+        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
+        const primaryOk = primaryPeople.some((person) => (
+          hasBpTaskOwners(person, wardTask)
+          && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
+        if (primaryOk) return false;
+        const supportOk = deputyPeople.some((person) => (
+          hasBpTaskOwners(person, wardTask)
+          && !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
+        ));
+        return !supportOk;
       });
       if (!missed.length) return;
-      const tried = warnPool.map((person) => person.shortName).join(', ');
-      messages.push(
-        `Bệnh phòng ${room}: không xếp được ${day.dayName} ${day.dateStr}`
-        + ` (${missed.map((id) => sessionLabel(id) || id).join(', ')})`
-        + (tried ? ` — đã thử ${tried}` : '')
-        + '. Cần bổ sung.',
-      );
+      const key = `${dayIndex}|${missed.join(',')}`;
+      const bucket = missBuckets.get(key) || {
+        dayIndex,
+        sessions: missed.slice(),
+        rooms: [],
+        tried: new Set(),
+      };
+      if (!bucket.rooms.includes(room)) bucket.rooms.push(room);
+      [...primaryPeople, ...deputyPeople]
+        .filter((person) => isCoreWardDoctor(person))
+        .forEach((person) => bucket.tried.add(person.shortName));
+      missBuckets.set(key, bucket);
     });
   });
-  return messages;
+
+  return [...missBuckets.values()].map((bucket) => {
+    const day = dayList[bucket.dayIndex];
+    const tried = [...bucket.tried].join(', ');
+    return (
+      `Bệnh phòng ${bucket.rooms.join(', ')}: không xếp được ${day.dayName} ${day.dateStr}`
+      + ` (${bucket.sessions.map((id) => sessionLabel(id) || id).join(', ')})`
+      + (tried ? ` — đã thử ${tried}` : '')
+      + '. Cần bổ sung.'
+    );
+  });
 }

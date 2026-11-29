@@ -50,9 +50,9 @@ describe('F-211 roomDuty', () => {
     assert.ok(warnings.some(line => line.includes('P2') && line.includes('BS chính')));
   });
 
-  it('TC-F211-03 doctor-first: Chính = primary, Hỗ trợ = deputy', () => {
+  it('TC-F211-03 doctor-first: BP chính = primary, BP hỗ trợ = deputy', () => {
     const table = {
-      labels: ['BS', 'Chính', 'Hỗ trợ'],
+      labels: ['BS', 'BP chính', 'BP hỗ trợ'],
       matrix: [['An'], ['P1'], ['P2']]
     };
     const duties = roomDutiesOf(table);
@@ -73,7 +73,7 @@ describe('F-211 roomDuty', () => {
     };
     assert.equal(isPrimaryDeputyRoomTable(table), true);
     const next = migrateToDoctorFirstRoomTable(table);
-    assert.deepEqual(next.labels, ['BS', 'Chính', 'Hỗ trợ']);
+    assert.deepEqual(next.labels, DEFAULT_ROOM_LABELS);
     assert.deepEqual(next.matrix[0], ['THỊNH', 'AN']);
     assert.deepEqual(next.matrix[1], ['b6', '']);
     assert.equal(isDoctorFirstRoomTable(next), true);
@@ -99,12 +99,12 @@ describe('F-211 roomDuty', () => {
       { shortName: 'AN' },
       { shortName: 'HƯNG' },
     ]);
-    assert.deepEqual(next.labels, ['BS', 'Chính', 'Hỗ trợ']);
+    assert.deepEqual(next.labels, DEFAULT_ROOM_LABELS);
     assert.deepEqual(next.matrix[0], ['DUY', 'AN', 'HƯNG']);
     assert.deepEqual(next.matrix[1], ['', '', '']);
   });
 
-  it('TC-F211-11 không xóa nhãn Chính/Hỗ trợ khi sync staff', () => {
+  it('TC-F211-11 map nhãn Chính/Hỗ trợ → BP chính/BP hỗ trợ khi sync staff', () => {
     const table = {
       labels: ['BS', 'Chính', 'Hỗ trợ'],
       matrix: [['AN'], [''], ['']],
@@ -112,7 +112,7 @@ describe('F-211 roomDuty', () => {
       rowHeights: [32, 32, 32],
     };
     const next = applyWeekStaffToDoctorRow(table, [{ shortName: 'AN' }, { shortName: 'DUY' }]);
-    assert.deepEqual(next.labels, ['BS', 'Chính', 'Hỗ trợ']);
+    assert.deepEqual(next.labels, DEFAULT_ROOM_LABELS);
     assert.deepEqual(next.matrix[0], ['AN', 'DUY']);
   });
 

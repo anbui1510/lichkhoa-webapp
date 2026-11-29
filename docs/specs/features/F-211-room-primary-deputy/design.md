@@ -2,7 +2,7 @@
 
 ## Tổng quan
 
-`roomTable`: cột = bác sĩ tuần; hàng 1 = shortName; hàng 2–3 = tên phòng. `placeWards` đọc `roomDutiesOf` (mỗi ô phòng → duty với BS cột đó). **Chính và Hỗ trợ đổ BP độc lập** khi từng người free; cảnh báo thiếu BP theo BS chính khoa (không tắt vì hỗ trợ đã đổ).
+`roomTable`: cột = bác sĩ tuần; hàng 1 = shortName; hàng 2 = **BP chính**; hàng 3 = **BP hỗ trợ**. `placeWards`: gate task BP → lượt 1 primary → lượt 2 deputy nếu chưa phủ; cảnh báo gộp nhiều phòng; HV/Hỗ trợ đổ bình thường nhưng không warn.
 
 ## Thành phần
 

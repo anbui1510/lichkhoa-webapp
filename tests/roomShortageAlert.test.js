@@ -43,7 +43,7 @@ const taskList = [
 ];
 
 const roomTable = {
-  labels: ['BS', 'Chính', 'Hỗ trợ'],
+  labels: ['BS', 'BP chính', 'BP hỗ trợ'],
   matrix: [
     ['THỊNH', 'TRANG'],
     ['b6', 'cc'],
@@ -87,13 +87,15 @@ test('TC-F211-14: auto — chính SAPK + hỗ trợ TT chính → roomWarnings T
   assert.doesNotMatch(String(grid.TRANG?.[1]?.S || ''), /\bcc\b/i);
   assert.doesNotMatch(String(grid.THỊNH?.[1]?.S || ''), /\bcc\b/i);
   assert.ok(
-    (roomWarnings || []).some((w) => /Bệnh phòng cc/i.test(w) && /không xếp/i.test(w)),
+    (roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)),
     `expected roomWarnings for cc, got ${JSON.stringify(roomWarnings)}`,
   );
 });
 
-test('TC-F211-15: shortMissingLabel — cảnh báo (Sáng, Chiều) → Thiếu BP cc', () => {
+test('TC-F211-15: shortMissingLabel — cảnh báo gộp → Thiếu BP b2, b3', () => {
   const days = buildWeekDays('2026-11-30');
+  const consolidated = 'Bệnh phòng b2, b3, b4: không xếp được T3 1/12 (Sáng) — đã thử A, B. Cần bổ sung.';
+  assert.equal(shortMissingLabel(consolidated, { days }), 'Thiếu BP b2, b3, b4');
   const msg = 'Bệnh phòng cc: không xếp được T3 1/12 (Sáng, Chiều) — đã thử TRANG, THỊNH. Cần bổ sung.';
   const label = shortMissingLabel(msg, {
     days,
@@ -276,7 +278,7 @@ test('TC-F211-19: TT chính display=lower trên lịch tháng vẫn khóa BP h�
   assert.doesNotMatch(String(grid.THỊNH?.[1]?.S || ''), /\bcc\b/i);
   assert.doesNotMatch(String(grid.TRANG?.[1]?.S || ''), /\bcc\b/i);
   assert.ok(
-    (roomWarnings || []).some((w) => /Bệnh phòng cc/i.test(w) && /không xếp/i.test(w)),
-    `expected roomWarnings for cc when TT is lower-row only, got ${JSON.stringify(roomWarnings)} grid.THINH=${JSON.stringify(grid.THỊNH?.[1])}`,
+    (roomWarnings || []).some((w) => /\bcc\b/i.test(w) && /không xếp/i.test(w)),
+    `expected roomWarnings including cc when TT is lower-row only, got ${JSON.stringify(roomWarnings)} grid.THINH=${JSON.stringify(grid.THỊNH?.[1])}`,
   );
 });

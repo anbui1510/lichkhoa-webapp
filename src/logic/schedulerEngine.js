@@ -659,6 +659,34 @@ export function generateWeeklySchedule({
       return !namedOnLockingRole(person, day, session);
     };
 
+    /** Có trong owners task BP (hoặc task chưa gán owners → mọi BS đều nhận được). */
+    const hasBpTask = (person) => {
+      const owners = ownersOf(wardTask, staffList);
+      if (!owners.length) return true;
+      return owners.some((owner) => owner.id === person.id);
+    };
+
+    const canTakeWard = (person, day, session) => (
+      Boolean(person) && hasBpTask(person) && personFree(person, day, session)
+    );
+
+    // Gộp thiếu nhiều phòng cùng buổi → một cảnh báo «Thiếu BP b2, b3, …».
+    const missBuckets = new Map();
+    const noteMiss = (day, sessionsMissed, room, triedNames) => {
+      const key = `${day}|${sessionsMissed.join(',')}`;
+      const bucket = missBuckets.get(key) || {
+        day,
+        sessions: sessionsMissed.slice(),
+        rooms: [],
+        tried: new Set(),
+      };
+      if (!bucket.rooms.includes(room)) bucket.rooms.push(room);
+      asArray(triedNames).forEach((name) => {
+        if (name) bucket.tried.add(name);
+      });
+      missBuckets.set(key, bucket);
+    };
+
     const duties = roomDutiesOf(roomTable);
     duties.forEach(({ room, primary, deputies }) => {
       if (!room) return;
@@ -666,42 +694,55 @@ export function generateWeeklySchedule({
       const deputyPeople = (deputies || [])
         .flatMap((name) => matchStaff(name, staffList))
         .filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
-      const ordered = [
-        ...primaryPeople,
-        ...deputyPeople,
-      ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
-      // F-211 BR-211-20: HV/Hỗ trợ vẫn nhận đổ BP nhưng không đủ để hết cảnh báo thiếu BS chính khoa.
-      const coreOrdered = ordered.filter((person) => isCoreWardDoctor(person));
-      const warnPool = coreOrdered.length ? coreOrdered : ordered;
 
       if (!primary || !primaryPeople.length) {
         reportRoom(`Bệnh phòng ${room}: chưa có BS chính.`);
       }
-      if (!ordered.length) return;
+      if (!primaryPeople.length && !deputyPeople.length) return;
+
+      // HV/Hỗ trợ (position) vẫn đổ BP nhưng không phát cảnh báo thiếu cho nhóm này.
+      const warnEligible = [...primaryPeople, ...deputyPeople].some((person) => isCoreWardDoctor(person));
 
       slotsByDay.forEach((useSessions, day) => {
-        // BR-211-03c: Chính và Hỗ trợ đổ độc lập — khóa task của chính không chặn đổ hỗ trợ.
+        const sessionMiss = [];
         useSessions.forEach((session) => {
-          ordered.forEach((person) => {
-            if (personFree(person, day, session)) put(person, day, session, room);
-          });
-        });
-        // Thiếu BP: không có BS chính khoa free; chỉ HV/Hỗ trợ trên duty → luôn thiếu (BR-211-20).
-        const coreMissed = useSessions.filter((session) => {
-          if (coreOrdered.length) {
-            return !coreOrdered.some((person) => personFree(person, day, session));
+          // Lượt 1 — BP chính: có task BP + không bị khóa → đổ; khóa/không task → chưa cảnh báo.
+          let covered = false;
+          for (const person of primaryPeople) {
+            if (!canTakeWard(person, day, session)) continue;
+            put(person, day, session, room);
+            covered = true;
+            break;
           }
-          return true;
+          if (covered) return;
+
+          // Lượt 2 — BP hỗ trợ: có task BP + free → đổ; không task / bị chặn → thiếu.
+          for (const person of deputyPeople) {
+            if (!canTakeWard(person, day, session)) continue;
+            put(person, day, session, room);
+            covered = true;
+            break;
+          }
+          if (!covered) sessionMiss.push(session);
         });
-        if (!coreMissed.length) return;
-        const tried = warnPool.map((person) => person.shortName).join(', ');
-        reportRoom(
-          `Bệnh phòng ${room}: không xếp được ${days[day].dayName} ${days[day].dateStr}`
-          + ` (${coreMissed.map((id) => SESSION_LABEL[id] || id).join(', ')})`
-          + (tried ? ` — đã thử ${tried}` : '')
-          + '. Cần bổ sung.'
-        );
+        if (!sessionMiss.length || !warnEligible) return;
+        const tried = [...primaryPeople, ...deputyPeople]
+          .filter((person) => isCoreWardDoctor(person))
+          .map((person) => person.shortName);
+        noteMiss(day, sessionMiss, room, tried);
       });
+    });
+
+    missBuckets.forEach((bucket) => {
+      const day = days[bucket.day];
+      if (!day) return;
+      const tried = [...bucket.tried].join(', ');
+      reportRoom(
+        `Bệnh phòng ${bucket.rooms.join(', ')}: không xếp được ${day.dayName} ${day.dateStr}`
+        + ` (${bucket.sessions.map((id) => SESSION_LABEL[id] || id).join(', ')})`
+        + (tried ? ` — đã thử ${tried}` : '')
+        + '. Cần bổ sung.'
+      );
     });
   };
 
