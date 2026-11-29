@@ -35,8 +35,10 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | BR-211-03 | Auto; chính miss session (khóa BP / nghỉ) | Thử **Hỗ trợ** theo phòng; hỗ trợ nhận buổi còn trống |
 | BR-211-03b | Hàng **Chính** | BS ưu tiên xếp phòng trong ô (vd. Trang→cc, Thịnh→b6) |
 | BR-211-03c | Hàng **Hỗ trợ** | BS nhận phòng đó **chỉ khi** BS Chính của phòng bị chặn BP (SN/RO/PKTC…) |
-| BR-211-04 | Hết chính + hỗ trợ | Trống + `roomWarnings` / live alert `Thiếu BP …` (vd. cc); cảnh báo theo **từng buổi** còn thiếu (không nuốt khi chỉ xếp được 1 buổi) |
+| BR-211-04 | Hết chính + hỗ trợ | Trống + `roomWarnings` / live alert `Thiếu BP …` (vd. cc); cảnh báo theo **từng buổi** còn thiếu (không nuốt khi chỉ xếp được 1 buổi); hiện trên **cả Sáng và Chiều** khi cả hai buổi thiếu (không bị Thiếu T1/HV che) |
 | BR-211-04b | Lưới tuần sửa tay (không auto) | `liveRoomShortageMessages` vẫn hiện Thiếu BP khi chính+hỗ trợ bị khóa BP |
+| BR-211-04c | Token ô «TT chính» / task code `TT` | Khớp task khóa BP (không chỉ so mã tuyệt đối) |
+| BR-211-04d | TT chính `display=lower` trên lịch tháng | Tên BS trên hàng tháng vẫn khóa BP (không đổ phòng cho hỗ trợ đó) |
 | BR-211-05 | Auto tuần | BR-201-01…06 giữ nguyên trừ phòng (FR5) |
 | BR-211-06 | Warning “chưa chọn Trách nhiệm” nhưng task đã trên grid | Lọc bỏ (OQ-1 subset) |
 | BR-211-07 | Staff hiện trên Lịch tuần | Đổ `shortName` lên **hàng đầu**; nhãn cột trái `BS` / `Chính` / `Hỗ trợ`; không xóa nhãn khi sync |
@@ -60,6 +62,9 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | TC-F211-14 | Trang SAPK + Thịnh TT chính (khóa BP) T3 | `roomWarnings` có Bệnh phòng cc / không xếp |
 | TC-F211-15 | shortMissingLabel `(Sáng, Chiều)` | `Thiếu BP cc` |
 | TC-F211-16 | live shortage trên grid tay | Alert row có `Thiếu BP cc` |
+| TC-F211-17 | Ô «TT chính», task code `TT` khóa BP | `liveRoomShortageMessages` vẫn thiếu cc |
+| TC-F211-18 | Cùng T3 với Thiếu T1 + RO khóa VG | `Thiếu BP cc` ở **Sáng và Chiều** |
+| TC-F211-19 | TT chính display=lower trên tháng | Auto không đổ cc cho hỗ trợ; `roomWarnings` thiếu cc |
 
 ## Tiêu chí hoàn thành
 

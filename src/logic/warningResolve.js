@@ -201,6 +201,22 @@ export function sameAlerts(left, right) {
   return asArray(left).join('\n') === asArray(right).join('\n');
 }
 
+function sessionIdsMentioned(text) {
+  const raw = String(text || '');
+  const paren = raw.match(/\(([^)]*(?:Sáng|Trưa|Chiều|Tối)[^)]*)\)/);
+  if (paren) {
+    const ids = [];
+    if (/Sáng/.test(paren[1])) ids.push('S');
+    if (/Trưa/.test(paren[1])) ids.push('R');
+    if (/Chiều/.test(paren[1])) ids.push('C');
+    if (/Tối/.test(paren[1])) ids.push('T');
+    return ids;
+  }
+  const one = raw.match(new RegExp(`${DAY_NAME} \\d{1,2}\\/\\d{1,2} (Sáng|Trưa|Chiều|Tối)`));
+  if (one && SESSION_ID[one[1]]) return [SESSION_ID[one[1]]];
+  return [];
+}
+
 function locateAlert(message, days) {
   const text = String(message || '');
   const withSession = text.match(new RegExp(`(${DAY_NAME}) (\\d{1,2}\\/\\d{1,2}) (Sáng|Trưa|Chiều|Tối)`));
@@ -212,9 +228,24 @@ function locateAlert(message, days) {
   }
   const dayOnly = text.match(new RegExp(`(${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`));
   if (dayOnly) {
-    return { dayIndex: dayIndexOf(days, dayOnly[1], dayOnly[2]), sessionId: null };
+    const ids = sessionIdsMentioned(text);
+    return {
+      dayIndex: dayIndexOf(days, dayOnly[1], dayOnly[2]),
+      sessionId: ids.length === 1 ? ids[0] : null
+    };
   }
   return null;
+}
+
+function locateAlertSlots(message, days) {
+  const text = String(message || '');
+  const dayHit = text.match(new RegExp(`(${DAY_NAME}) (\\d{1,2}\\/\\d{1,2})`));
+  if (!dayHit) return [];
+  const dayIndex = dayIndexOf(days, dayHit[1], dayHit[2]);
+  if (dayIndex < 0) return [];
+  const ids = sessionIdsMentioned(text);
+  if (ids.length) return ids.map((sessionId) => ({ dayIndex, sessionId }));
+  return [{ dayIndex, sessionId: null }];
 }
 
 function taskByCode(code, taskList) {
@@ -417,17 +448,23 @@ export function buildSessionAlertRow(messages, {
     const text = String(message || '').trim();
     const label = shortMissingLabel(text, ctx);
     if (!label) return;
-    const found = locateAlert(text, days);
-    let col = noteCol;
-    if (found && found.dayIndex >= 0 && sessions?.length) {
-      const sessionIndex = found.sessionId ? sessions.indexOf(found.sessionId) : 0;
-      const useIndex = sessionIndex >= 0 ? sessionIndex : 0;
-      col = fixedCols + found.dayIndex * sessions.length + useIndex;
+    const slots = locateAlertSlots(text, days);
+    const cols = [];
+    if (slots.length && sessions?.length) {
+      slots.forEach(({ dayIndex, sessionId }) => {
+        const sessionIndex = sessionId ? sessions.indexOf(sessionId) : 0;
+        const useIndex = sessionIndex >= 0 ? sessionIndex : 0;
+        cols.push(fixedCols + dayIndex * sessions.length + useIndex);
+      });
     }
-    if (col < 0 || col >= weekWidth) col = noteCol;
-    const list = buckets.get(col) || [];
-    if (!list.some(item => fold(item) === fold(label))) list.push(label);
-    buckets.set(col, list);
+    if (!cols.length) cols.push(noteCol);
+    cols.forEach((rawCol) => {
+      let col = rawCol;
+      if (col < 0 || col >= weekWidth) col = noteCol;
+      const list = buckets.get(col) || [];
+      if (!list.some(item => fold(item) === fold(label))) list.push(label);
+      buckets.set(col, list);
+    });
   });
   buckets.forEach((list, col) => {
     row[col] = list.join('\n');

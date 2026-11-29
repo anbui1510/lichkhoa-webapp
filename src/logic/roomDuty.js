@@ -4,8 +4,10 @@
 
 import { asArray } from './sheetStore/tableUtils.js';
 import { splitTaskCodes } from './cellOrder.js';
-import { sessionLabel } from './monthSchedule.js';
+import { readMonthCell, sessionLabel } from './monthSchedule.js';
+import { readCathCell } from './cathSchedule.js';
 import { isWardAlertTask, taskAlerts } from './taskAlert.js';
+import { taskForCellToken, taskForRole, taskLocksTarget } from './taskMatch.js';
 
 const DEFAULT_ROW_HEIGHT = 32;
 const DEFAULT_COL_WIDTH = 120;
@@ -329,11 +331,6 @@ export function missingPrimaryWarnings(roomTable) {
     .map((duty) => `Bệnh phòng ${duty.room}: chưa có BS chính.`);
 }
 
-function findTaskByCode(code, taskList) {
-  const needle = fold(code);
-  return asArray(taskList).find((task) => fold(task.code) === needle) || null;
-}
-
 function matchStaffNames(text, staffList) {
   const found = [];
   String(text || '').split(/[,;/|\n]+/).map((item) => item.trim()).filter(Boolean).forEach((part) => {
@@ -350,17 +347,30 @@ function cellTokens(grid, person, dayIndex, session, taskList) {
   return splitTaskCodes(grid?.[person.shortName]?.[dayIndex]?.[session], taskList);
 }
 
-function personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList) {
+function namedOnLockingRole(person, dayIndex, session, wardTask, taskList, extras) {
+  const iso = extras?.days?.[dayIndex]?.iso;
+  if (!iso) return false;
+  const hits = (role, text) => {
+    if (!taskLocksTarget(taskForRole(role, taskList), wardTask)) return false;
+    return matchStaffNames(text, [person]).length > 0;
+  };
+  if (asArray(extras.monthRoles).some((role) => (
+    hits(role, readMonthCell(extras.monthGrid, iso, role.key, session))
+  ))) return true;
+  return asArray(extras.cathRoles).some((role) => {
+    if (!role?.key || role.key === '__cath_add__') return false;
+    const text = role.source === 'local'
+      ? readCathCell(extras.cathGrid, iso, role.key, session)
+      : readMonthCell(extras.monthGrid, iso, role.monthKey || role.key, session);
+    return hits(role, text);
+  });
+}
+
+function personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras = {}) {
   const codes = cellTokens(grid, person, dayIndex, session, taskList);
   if (codes.some((code) => ['p', 'bu', 'ct', 'h'].includes(fold(code)))) return true;
-  return codes.some((code) => {
-    const existing = findTaskByCode(code, taskList);
-    if (!existing || !wardTask) return false;
-    const locks = asArray(existing.locks);
-    return locks.includes(wardTask.id)
-      || locks.some((item) => fold(item) === fold(wardTask.code))
-      || locks.some((item) => fold(item) === 'bp' || fold(item) === 'benh phong');
-  });
+  if (codes.some((code) => taskLocksTarget(taskForCellToken(code, taskList), wardTask))) return true;
+  return namedOnLockingRole(person, dayIndex, session, wardTask, taskList, extras);
 }
 
 function anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList) {
@@ -381,6 +391,10 @@ export function liveRoomShortageMessages({
   sessions,
   taskList,
   roomTable,
+  monthGrid,
+  monthRoles,
+  cathGrid,
+  cathRoles,
 }) {
   const wardTask = asArray(taskList).find(isWardAlertTask);
   if (!wardTask || !taskAlerts(wardTask)) return [];
@@ -413,13 +427,14 @@ export function liveRoomShortageMessages({
     ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
     if (!ordered.length) return;
 
+    const extras = { monthGrid, monthRoles, cathGrid, cathRoles, days: dayList };
     slotsByDay.forEach((useSessions, dayIndex) => {
       const day = dayList[dayIndex];
       if (!day) return;
       const missed = useSessions.filter((session) => {
         if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
         return !ordered.some((person) => (
-          !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList)
+          !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
       });
       if (!missed.length) return;

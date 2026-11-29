@@ -512,6 +512,10 @@ export function SheetView({
     sessions,
     taskList,
     roomTable,
+    monthGrid: scheduleData.monthGrid,
+    monthRoles: scheduleData.monthRoles,
+    cathGrid: scheduleData.cathGrid,
+    cathRoles: cathRolesForAlerts,
   });
   const alertRows = [
     ...asArray(warnings),

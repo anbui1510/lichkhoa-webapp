@@ -8,10 +8,11 @@
 
 | Layer | File | Trách nhiệm |
 |-------|------|-------------|
-| Logic | `src/logic/roomDuty.js` | Parse/migrate/warnings |
-| Engine | `src/logic/schedulerEngine.js` | `placeWards` FR5 |
+| Logic | `src/logic/roomDuty.js` | Parse/migrate/warnings + `liveRoomShortageMessages` |
+| Engine | `src/logic/schedulerEngine.js` | `placeWards` FR5; khóa BP theo token ô + tên trên hàng tháng/TT |
 | Filter | `src/logic/falseWarnings.js` | OQ-1 subset |
-| UI | `RoomSheet.jsx`, `SheetView.jsx` | Setup chính/phụ |
+| Alerts | `src/logic/warningResolve.js` | `Thiếu BP {phòng}` theo từng buổi `(Sáng, Chiều)` |
+| UI | `RoomSheet.jsx`, `SheetView.jsx` | Setup chính/phụ; hàng cảnh báo live |
 | App | `App.jsx` | Auto + merge warnings |
 
 ## Mô hình dữ liệu

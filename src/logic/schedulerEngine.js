@@ -11,7 +11,14 @@ import { normalizeWeekStartIso } from './weekStartNormalize.js';
 
 export { normalizeWeekStartIso } from './weekStartNormalize.js';
 import { asArray } from './sheetStore/tableUtils.js';
-import { roleShortLabel, taskForRole, weekCodeForMonthRole, roleEncodesDuty } from './taskMatch.js';
+import {
+  roleShortLabel,
+  taskForRole,
+  weekCodeForMonthRole,
+  roleEncodesDuty,
+  taskForCellToken,
+  taskLocksTarget,
+} from './taskMatch.js';
 import { orderCellText, splitTaskCodes } from './cellOrder.js';
 import { leaveCovers } from './leaveRepeat.js';
 import { dutyPins, dutyScheduleTask, pinHoldWarning, pinOwnerWarning } from './staffDuties.js';
@@ -480,18 +487,9 @@ export function generateWeeklySchedule({
     });
   });
 
-  const lockedBy = (value, task) => tokens(value, taskList).filter((code) => {
-    const existing = findTaskByCode(code, taskList);
-    if (!existing || !task) return false;
-    const locks = existing.locks || [];
-    if (locks.includes(task.id)) return true;
-    if (locks.some((item) => fold(item) === fold(task.code))) return true;
-    // Khóa BP theo mã/nhóm «bp» khi task bệnh phòng
-    if (isWardTask(task) && locks.some((item) => fold(item) === 'bp' || fold(item) === 'benh phong')) {
-      return true;
-    }
-    return false;
-  });
+  const lockedBy = (value, task) => tokens(value, taskList).filter((code) => (
+    taskLocksTarget(taskForCellToken(code, taskList), task)
+  ));
 
   const absent = (value) => tokens(value, taskList).some(code => ['p', 'bu', 'ct', 'h'].includes(fold(code)));
 
@@ -638,10 +636,31 @@ export function generateWeeklySchedule({
       slotsByDay.set(slot.day, list);
     });
 
+    const namedOnLockingRole = (person, day, session) => {
+      const iso = days[day]?.iso;
+      if (!iso) return false;
+      const hits = (role, text) => {
+        const task = taskForRole(role, taskList);
+        if (!taskLocksTarget(task, wardTask)) return false;
+        return matchStaff(text, staffList).some((item) => item.id === person.id);
+      };
+      if (asArray(monthRoles).some((role) => hits(role, readMonthCell(monthGrid, iso, role.key, session)))) {
+        return true;
+      }
+      return asArray(cathRoles).some((role) => {
+        if (!role?.key || role.key === '__cath_add__') return false;
+        const text = role.source === 'local'
+          ? readCathCell(incomingCath, iso, role.key, session)
+          : readMonthCell(monthGrid, iso, role.monthKey || role.key, session);
+        return hits(role, text);
+      });
+    };
+
     const personFree = (person, day, session) => {
       const current = read(person, day, session);
       if (absent(current)) return false;
-      return lockedBy(current, wardTask).length === 0;
+      if (lockedBy(current, wardTask).length > 0) return false;
+      return !namedOnLockingRole(person, day, session);
     };
 
     const canCoverDay = (person, day, useSessions) => (
