@@ -42,6 +42,9 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-07 | Bấm nút «Tự động xếp lịch» | Confirm «Bạn có chắc chắn muốn tự động xếp lịch không?» — Hủy thì không chạy; Đồng ý thì sinh lại lưới từ tháng/nghỉ/task (mọi lần bấm) |
 | BR-201-08 | Hàng task dưới (TT chính/phụ, TTCC…) `source=month` | Luôn đồng bộ tên từ lịch tháng theo ngày/session — không bị cathGrid rỗng khóa |
 | BR-201-09 | Lưới tuần | Luôn 1 hàng trống giữa BS cuối và khối lịch chuyên môn; hàng đó merge ô đầu → ô cuối |
+| BR-201-10 | Đọc ô tháng | Alias khóa `tc`↔`truc_chinh` (và cot1/c1, ttcc…) khi pour / hiển thị |
+| BR-201-11 | Sau auto-schedule | `loadData` HOT chỉ khi `autoScheduleAt` đổi — không khóa/ghi đè ô đang sửa |
+| BR-201-12 | Sửa Bù/Phép trên lưới tuần | Lưu staff + `markStaffEdit` (không bị pull Sheet ghi đè) |
 
 ## Test cases (manual / future automated)
 
@@ -61,6 +64,9 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-11 | Bấm auto lần 2 | Confirm → sinh lại (stamp `autoScheduleAt`, lưới HOT loadData) |
 | TC-F201-CATH-12 | month + cathGrid stub `''` | Vẫn hiện tên từ monthGrid |
 | TC-F201-CATH-13 | `weekCathSeparatorMerge(n, w)` | Một merge `colspan=w` tại hàng n |
+| TC-F201-12 | `readMonthCell` role `tc`, grid `truc_chinh` | Đọc được tên |
+| TC-F201-13 | Pour tuần roles=`tc` grid=`truc_chinh` | Ô BS có TN/VG (encode) + SN vẫn đổ |
+| TC-F201-CATH-14 | TT + cathGrid stub | Tên từ monthGrid |
 
 Automated hiện có: `buildWeekDays` / `addIsoDays` có thể unit test — chưa bắt buộc trong PR này.
 

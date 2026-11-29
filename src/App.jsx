@@ -1016,19 +1016,23 @@ export function App() {
     staffList.forEach((person) => {
       existingNotes[person.shortName] = activeSheet.grid?.[person.shortName]?.note || '';
     });
+    const monthRolesForRun = ensureMonthRolesFromGrid(
+      resolveMonthRoles(activeSheet.monthRoles),
+      activeSheet.monthGrid || {},
+    );
     const result = generateWeeklySchedule({
       startDate: activeSheet.startDate,
       staffList: staffForRun,
       taskList,
       monthGrid: activeSheet.monthGrid || {},
-      monthRoles: resolveMonthRoles(activeSheet.monthRoles),
+      monthRoles: monthRolesForRun,
       daySessions: sessions,
       leaveEntries: activeDept.leaveEntries || [],
       studyEntries: activeDept.studyEntries || [],
       roomTable: roomTableOf(activeSheet, staffList),
       sheets: weekSources(sheets),
       existingNotes,
-      cathRoles: resolveCathRoles(activeSheet.cathRoles, resolveMonthRoles(activeSheet.monthRoles)),
+      cathRoles: resolveCathRoles(activeSheet.cathRoles, monthRolesForRun),
       cathGrid: activeSheet.cathGrid || {}
     });
     const setupWarnings = missingPrimaryWarnings(roomTableOf(activeSheet, staffList));
@@ -1213,6 +1217,7 @@ export function App() {
     const key = field === 'phep' ? 'phepBalance' : 'buBalance';
     const current = staffList.find(person => person.shortName === shortName);
     if (!current || Number(current[key]) === parsed) return true;
+    markStaffEdit();
     updateActiveDept(dept => ({
       ...dept,
       staff: dept.staff.map(person => (

@@ -350,6 +350,7 @@ export function SheetView({
   const weekMergesRef = useRef(scheduleData.weekMerges || []);
   const onWeekMergesRef = useRef(onWeekMerges);
   const alertMergeRef = useRef([]);
+  const lastAutoScheduleAtRef = useRef(0);
   const roomNamesRef = useRef([]);
   const weekSizeRef = useRef({ cols: null, rows: null });
   const uiRef = useRef({});
@@ -992,8 +993,11 @@ export function SheetView({
 
   useEffect(() => {
     const hot = hotInstanceRef.current;
-    // Sau «Tự động xếp»: loadData cả lưới (patch có thể bỏ qua nếu so sánh sót).
-    if (hot && scheduleData.autoScheduleAt) {
+    // Chỉ loadData khi stamp auto-schedule đổi — tránh khóa lưới / ghi đè ô đang sửa.
+    const autoAt = Number(scheduleData.autoScheduleAt) || 0;
+    const forceReload = Boolean(hot && autoAt > 0 && autoAt !== lastAutoScheduleAtRef.current);
+    if (forceReload) lastAutoScheduleAtRef.current = autoAt;
+    if (forceReload) {
       hot.loadData(weekData);
     } else {
       patchHotCells(hot, weekData);
@@ -1009,7 +1013,7 @@ export function SheetView({
     const changed = applyWeekRowHeights(hot, heights, weekSizeRef.current.rows);
     const align = () => {
       if (hot.isDestroyed) return;
-      if (changed || scheduleData.autoScheduleAt) hot.render();
+      if (changed || forceReload) hot.render();
       syncWeekFrame(hot);
       stickWeekFreeze(hot);
     };

@@ -33,6 +33,8 @@ emptyWeekGrid / grid hiện tại
 
 Lưới tuần (`SheetView`): sau hàng BS luôn chèn 1 hàng trống + `mergeCells` full width (`weekCathSeparatorMerge`); hàng TT/TTCC (`buildCathDisplayRows`) đọc live từ `monthGrid` khi `source=month`.
 
+Pour tháng→tuần: `readMonthCell` alias `tc`↔`truc_chinh`; `runAutoSchedule` dùng `ensureMonthRolesFromGrid`. Sau auto, HOT `loadData` chỉ khi `autoScheduleAt` đổi (tránh khóa lưới). Sửa Bù/Phép gọi `markStaffEdit`.
+
 ## Mở rộng
 
 Thêm layer → **bắt buộc** cập nhật BR-201-xx trong spec và mô tả thứ tự trong file (comment header hiện có là source of truth ngắn).
