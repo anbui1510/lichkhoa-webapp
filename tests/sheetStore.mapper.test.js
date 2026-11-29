@@ -52,11 +52,19 @@ test('TC-F304-03: Task round-trip', () => {
     fixedDays: [],
     fixedSlots: [],
     locks: [],
+    display: 'lower',
+    warn: false,
+    rotate: true,
+    categoryLabel: 'Thường Trực',
   }];
   const rows = exportTaskRows(tasks);
   const back = importTaskRows(rows);
   assert.equal(back[0].code, 'TN');
   assert.equal(back[0].blocker, true);
+  assert.equal(back[0].display, 'lower');
+  assert.equal(back[0].warn, false);
+  assert.equal(back[0].rotate, true);
+  assert.equal(back[0].categoryLabel, 'Thường Trực');
 });
 
 test('TC-F304-04: week_cell round-trip', () => {

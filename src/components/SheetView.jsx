@@ -565,7 +565,7 @@ export function SheetView({
   const doctorCount = weekStaff.length;
   const noteCol = FIXED_COLS + 7 * sessions.length;
   const weekWidth = noteCol + 1;
-  // Luôn 1 hàng trống merge giữa BS cuối và lịch chuyên môn (TT…).
+  // Hàng nhãn «Lịch chuyên môn» merge giữa BS cuối và khối TT/TTCC.
   const sepRow = blankWeekSeparatorRow(weekWidth);
   const sepIndex = doctorCount;
   const cathStart = doctorCount + 1;
@@ -773,6 +773,10 @@ export function SheetView({
           }
           if (liveSep) {
             td.classList.add('week-cath-sep');
+            td.style.backgroundColor = '#ffffff';
+            td.style.color = '#000000';
+            td.style.fontWeight = '700';
+            td.style.textAlign = 'left';
             return;
           }
           if (liveCath) {

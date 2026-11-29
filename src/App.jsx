@@ -1834,11 +1834,13 @@ export function App() {
 
   const handleAddCategory = (category) => {
     if (!allow('tasks') && !allow('month')) return;
+    markTaskEdit();
     updateActiveDept(d => ({ ...d, customCategories: [...(d.customCategories || []), category] }));
   };
 
   const handleDeleteCategory = (categoryKey) => {
     if (!allow('tasks') && !allow('month')) return;
+    markTaskEdit();
     updateActiveDept(d => ({
       ...d,
       customCategories: (d.customCategories || []).filter(c => c.key !== categoryKey)

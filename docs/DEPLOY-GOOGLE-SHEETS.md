@@ -23,7 +23,7 @@ Chỉ khi mỗi khoa tự host bridge riêng (hiếm) mới lặp bước Apps S
 1. Tạo Spreadsheet mới hoặc copy file mẫu (sau khi team publish ID mẫu).
 2. Tạo đủ tab: `_meta`, `NhanSu`, `Task`, `LichTuan`, `LichThang`, `LichNghi`, `LichHoc`, `Dashboard`.
 3. Dán header hàng 1 theo [design F-304](./specs/features/F-304-google-sheets-backend/design.md).
-4. Tab `_meta` (cột A/B): `schemaVersion` = `1`, `activeDeptId`, `deptName`, `deptCode`, `updatedAt`.
+4. Tab `_meta` (cột A/B): `schemaVersion` = `1`, `activeDeptId`, `deptName`, `deptCode`, `updatedAt`, `customCategories` (JSON nhóm task custom — F-218).
 5. **NhanSu** có thể để trống lúc đầu — admin **Thiết lập khoa** trên web app sẽ ghi admin + task mẫu lên Sheet (action `bootstrap` trên bridge). Hoặc điền tay: `loginEmail` = Gmail đăng nhập app, `accessRole` = `admin` | `member`.
 
 Script [`google-apps-script/Code.gs`](../google-apps-script/Code.gs) tự tạo tab thiếu khi gọi lần đầu. **Sau khi cập nhật Code.gs → Deploy → New deployment** (Web app).

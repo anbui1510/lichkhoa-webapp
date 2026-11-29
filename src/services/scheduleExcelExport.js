@@ -11,6 +11,7 @@ import {
 import { matchTask, roleShortLabel, taskForRole } from '../logic/taskMatch';
 import { buildSessionAlertRow } from '../logic/warningResolve';
 import { weekScheduleName } from './exportFileName';
+import { blankWeekSeparatorRow } from '../logic/cathSchedule';
 
 const FIXED_COLS = 3;
 
@@ -164,8 +165,7 @@ export async function exportWeekScheduleToExcel({
   const alertData = (alertRows || []).length
     ? [buildSessionAlertRow(alertRows, { days, sessions, weekWidth, noteCol })]
     : [];
-  const sepRow = Array.from({ length: weekWidth }, () => '');
-  if (weekWidth > 0) sepRow[0] = 'Lịch chuyên môn';
+  const sepRow = blankWeekSeparatorRow(weekWidth);
   const allRows = [...rowData, sepRow, ...(cathRows || []), ...alertData];
   const sepIndex = staffList.length;
   const cathStart = staffList.length + 1;
@@ -236,7 +236,12 @@ export async function exportWeekScheduleToExcel({
       const excelCol = dataColOffset + colIndex;
       const cell = ws.getCell(excelRow, excelCol);
       cell.value = value ?? '';
-      if (isSep) return;
+      if (isSep) {
+        cell.font = { bold: true, color: { argb: 'FF000000' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+        cell.alignment = { horizontal: 'left', vertical: 'middle' };
+        return;
+      }
       if (isCath) {
         const task = matchTask(rowValues[0], taskList);
         const dayCell = colIndex >= FIXED_COLS && colIndex < noteCol;

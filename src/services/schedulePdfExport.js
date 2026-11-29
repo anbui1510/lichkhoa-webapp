@@ -13,6 +13,7 @@ import { matchTask, roleShortLabel, taskForRole } from '../logic/taskMatch';
 import { weekScheduleName } from './exportFileName';
 import { buildSessionAlertRow } from '../logic/warningResolve';
 import { pdfAutoTableFontStyles, pinPdfCellFont, registerPdfUnicodeFont } from './pdfFonts';
+import { blankWeekSeparatorRow } from '../logic/cathSchedule';
 
 const FIXED_COLS = 3;
 
@@ -154,7 +155,7 @@ export async function exportWeekScheduleToPdf({
   const sepIndex = staffList.length;
   const cathStart = staffList.length + 1;
   const alertStart = cathStart + (cathRows || []).length;
-  const sepRow = Array.from({ length: (rowData[0]?.length || weekWidth) }, () => '');
+  const sepRow = blankWeekSeparatorRow(rowData[0]?.length || weekWidth);
   const body = [
     ...rowData.map((row, index) => [String(index + 1), ...row]),
     ['', ...sepRow],
@@ -210,7 +211,13 @@ export async function exportWeekScheduleToPdf({
       const isCath = bodyRow >= cathStart && bodyRow < alertStart;
       const dataCol = data.column.index - 1;
       if (data.column.index === 0) return;
-      if (isSep) return;
+      if (isSep) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.textColor = [0, 0, 0];
+        data.cell.styles.fillColor = [255, 255, 255];
+        data.cell.styles.halign = 'left';
+        return;
+      }
       if (isCath) {
         const task = matchTask(cathRows[bodyRow - cathStart]?.[0], taskList);
         const dayCell = dataCol >= FIXED_COLS && dataCol < noteCol;

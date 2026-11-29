@@ -256,7 +256,7 @@ export function readMonthCellForCathRole(monthGrid, iso, role, session, monthRol
 
 /**
  * true = bỏ pour lên hàng BS (chỉ hàng task dưới).
- * TT/TTCC: nếu task bật Hiển thị «Lịch Tuần» (display week/both) thì vẫn đổ lên ô BS.
+ * TT/TTCC: nếu task bật Hiển thị «Lịch tuần» (display week/both) thì vẫn đổ lên ô BS.
  */
 export function monthRoleUsesCathRow(role, cathRoles, monthRoles, taskList) {
   const task = taskForRole(role, taskList);
@@ -345,7 +345,7 @@ function keepCathTokenOnWeek(token, monthRoles, taskList) {
   return !!(task && showsOnWeek(task));
 }
 
-/** Phrases to strip — bỏ qua label task đang bật Hiển thị Lịch Tuần. */
+/** Phrases to strip — bỏ qua label task đang bật Hiển thị Lịch tuần. */
 function scrubableCathPhrases(monthRoles, cathRoles, taskList) {
   const phrases = new Set([
     'TT chính',
@@ -368,7 +368,7 @@ function scrubableCathPhrases(monthRoles, cathRoles, taskList) {
   return [...phrases].filter((phrase) => !keepCathTokenOnWeek(phrase, monthRoles, taskList));
 }
 
-/** Gỡ nhãn TT/TTCC trên hàng BS — trừ khi task bật Hiển thị Lịch Tuần. */
+/** Gỡ nhãn TT/TTCC trên hàng BS — trừ khi task bật Hiển thị Lịch tuần. */
 export function scrubCathTokensFromWeekGrid(grid, staffList, taskList, monthRoles, cathRoles) {
   let changed = false;
   const next = { ...(grid || {}) };
@@ -433,7 +433,7 @@ export function blankWeekSeparatorRow(width) {
   return row;
 }
 
-/** Merge full hàng trống: ô đầu → ô cuối. */
+/** Merge full hàng nhãn «Lịch chuyên môn»: ô đầu → ô cuối. */
 export function weekCathSeparatorMerge(row, width) {
   const cols = Math.max(1, Number(width) || 1);
   if (cols <= 1) return [];

@@ -5,7 +5,12 @@ import { exportLeaveRows, exportStudyRows, importLeaveRows, importStudyRows } fr
 import { mergeLeavePreferIdentity } from '../leavePullMerge.js';
 import { applyMonthToSheet, exportMonthRows, importMonthRows } from './month.js';
 import { exportNhanSuRows, importNhanSuRows } from './nhanSu.js';
-import { exportTaskRows, importTaskRows } from './task.js';
+import {
+  exportCustomCategoriesJson,
+  exportTaskRows,
+  importCustomCategories,
+  importTaskRows,
+} from './task.js';
 import { metaObjectToRows, metaRowsToObject } from './tableUtils.js';
 import { exportWeekRows, importWeekRows } from './week.js';
 
@@ -30,13 +35,19 @@ export function importTabsToStore(tabs, baseStore = null) {
   let sheets = weekBlock.sheets?.length ? weekBlock.sheets : (baseStore?.sheetsByDept?.[deptId]?.sheets || []);
   sheets = sheets.map((sh) => applyMonthToSheet(sh, monthBySheet.get(sh.id)));
 
+  const resolvedTasks = tasks.length ? tasks : asArray(prevDept.tasks);
   const department = {
     ...prevDept,
     id: deptId,
     name: meta.deptName || prevDept.name,
     code: meta.deptCode || prevDept.code,
     staff: staff.length ? staff : prevDept.staff,
-    tasks: tasks.length ? tasks : prevDept.tasks,
+    tasks: resolvedTasks,
+    customCategories: importCustomCategories(
+      meta.customCategories,
+      resolvedTasks,
+      prevDept.customCategories,
+    ),
     leaveEntries: leaveEntries.length
       ? mergeLeavePreferIdentity(leaveEntries, prevDept.leaveEntries)
       : asArray(prevDept.leaveEntries),
@@ -73,6 +84,7 @@ export function exportStoreToTabs(store) {
     activeDeptId: deptId,
     deptName: dept?.name || '',
     deptCode: dept?.code || '',
+    customCategories: exportCustomCategoriesJson(dept?.customCategories),
   };
 
   return {

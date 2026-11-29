@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Pencil, Copy, FileSpreadsheet, Download, Upload } from 'lucide-react';
 import { DEPARTMENT_TEMPLATES, downloadStoreBackup, loadTimMachSeedStore, parseImportedStore } from '../store/dbStore';
-import timMachSeed from '../data/tim-mach-seed.json';
+import timMachSeed from '../data/tim-mach-seed.json' with { type: 'json' };
 import { useConfirm } from './ConfirmDialog';
 import { TaskEditorModal } from './TaskEditorModal';
 
@@ -107,7 +107,8 @@ export function TaskManager({
       ownerOrder: task.ownerOrder,
       rotate: !!task.rotate,
       warn: task.warn !== false,
-      display: task.display
+      display: task.display,
+      categoryLabel: task.categoryLabel
     });
   };
 

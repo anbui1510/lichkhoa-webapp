@@ -31,8 +31,12 @@ test('TC-F304-08: bootstrap tabs include Task round-trip', () => {
   );
   const tabs = exportStoreToTabs(store);
   assert.ok(tabs.Task?.length > 1);
+  assert.ok(tabs.Task[0].includes('display'));
+  assert.ok(tabs.Task[0].includes('categoryLabel'));
   const back = importTabsToStore(tabs, store);
-  assert.equal(back.departments[0].tasks.length, store.departments[0].tasks.length);
+  const exportedCount = tabs.Task.length - 1;
+  assert.equal(back.departments[0].tasks.length, exportedCount);
+  assert.equal(back.departments[0].tasks[0].display, 'both');
 });
 
 test('TC-F304-09: remote updatedAt newer skips blind overwrite (meta compare)', () => {
