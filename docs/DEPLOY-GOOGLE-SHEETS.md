@@ -70,7 +70,11 @@ VITE_SHEET_BRIDGE_URL=https://script.google.com/macros/s/XXXX/exec \
 npm run build
 ```
 
-Host thư mục `dist/` — khuyến nghị [Cloudflare Pages](./DEPLOY-CLOUDFLARE-PAGES.md) (**Deploy command để trống**). **Không cần** Supabase/Render cho sync lịch. Một project Pages + env tối thiểu ([mẫu](./templates/cloudflare-env-minimal.example.env)); mỗi khoa admin **Lưu kết nối sổ** trong app.
+Host thư mục `dist/` — khuyến nghị [Cloudflare Pages](./DEPLOY-CLOUDFLARE-PAGES.md) (**Deploy command để trống**). Repo có **Pages Function** `functions/api/sheet-bridge.js`: browser gọi `POST /api/sheet-bridge` (same-origin), Function gọi Apps Script — tránh CORS/`Failed to fetch` từ `script.google.com`. Env `VITE_SHEET_BRIDGE_URL` dùng cả lúc build **và** runtime Function (không cần đổi URL nếu trước đó đúng).
+
+**Không cần** Supabase/Render cho sync lịch. Một project Pages + env tối thiểu ([mẫu](./templates/cloudflare-env-minimal.example.env)); mỗi khoa admin **Lưu kết nối sổ** trong app.
+
+Local Vite: middleware proxy cùng path `/api/sheet-bridge` khi có `VITE_SHEET_BRIDGE_URL` trong `.env`.
 
 ## 5. Vận hành khoa
 

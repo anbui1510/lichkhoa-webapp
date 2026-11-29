@@ -8,6 +8,11 @@ export function isBridgeAbortError(error) {
   return error?.name === 'AbortError' || error?.code === 'BRIDGE_ABORTED';
 }
 
+/** Proxy chưa có route (SPA / Express 405) → fallback URL Apps Script. */
+export function shouldFallbackToDirectBridge(status) {
+  return status === 404 || status === 405;
+}
+
 export function isRetryableBridgeNetworkError(error) {
   if (!error || isBridgeAbortError(error)) return false;
   if (error?.code === 'BRIDGE_NETWORK') return true;
