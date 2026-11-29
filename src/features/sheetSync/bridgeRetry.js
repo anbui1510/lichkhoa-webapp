@@ -1,7 +1,8 @@
 /** F-304 — retry / abort helpers cho Sheet bridge (không phụ thuộc GIS token). */
 
-export const BRIDGE_FETCH_MAX_ATTEMPTS = 4;
-export const BRIDGE_FETCH_BASE_DELAY_MS = 450;
+/** Apps Script cold start hay chậm/CORS tạm — cần backoff dài hơn vài trăm ms. */
+export const BRIDGE_FETCH_MAX_ATTEMPTS = 5;
+export const BRIDGE_FETCH_BASE_DELAY_MS = 1200;
 
 export function isBridgeAbortError(error) {
   return error?.name === 'AbortError' || error?.code === 'BRIDGE_ABORTED';
@@ -9,9 +10,10 @@ export function isBridgeAbortError(error) {
 
 export function isRetryableBridgeNetworkError(error) {
   if (!error || isBridgeAbortError(error)) return false;
+  if (error?.code === 'BRIDGE_NETWORK') return true;
   if (error.name === 'TypeError' || error.name === 'NetworkError') return true;
   const msg = String(error.message || '');
-  return /failed to fetch|networkerror|load failed|fetch.*aborted/i.test(msg);
+  return /failed to fetch|networkerror|load failed|fetch.*aborted|tạm không kết nối được sheet bridge/i.test(msg);
 }
 
 export function bridgeRetryDelayMs(attemptIndex, baseMs = BRIDGE_FETCH_BASE_DELAY_MS) {
@@ -38,4 +40,13 @@ export function sleepMs(ms, signal) {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+/** Có cache local đủ dùng khi bridge tạm chết (F5 vẫn vào được app). */
+export function localStoreHasUsableSheetCache(store) {
+  const dept = store?.departments?.[0] || store?.departments?.find?.(Boolean);
+  if (!dept) return false;
+  if ((dept.staff?.length || 0) > 0) return true;
+  if ((dept.tasks?.length || 0) > 0) return true;
+  return false;
 }
