@@ -31,6 +31,8 @@ emptyWeekGrid / grid hiện tại
 
 `App.jsx` gọi `generateWeeklySchedule` khi user thao tác auto-fill; kết quả gán lại `sheet.grid` và merge warnings.
 
+Lưới tuần (`SheetView`): sau hàng BS luôn chèn 1 hàng trống + `mergeCells` full width (`weekCathSeparatorMerge`); hàng TT/TTCC (`buildCathDisplayRows`) đọc live từ `monthGrid` khi `source=month`.
+
 ## Mở rộng
 
 Thêm layer → **bắt buộc** cập nhật BR-201-xx trong spec và mô tả thứ tự trong file (comment header hiện có là source of truth ngắn).

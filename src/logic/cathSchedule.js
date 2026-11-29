@@ -106,11 +106,25 @@ function linkMonthRole(entry, monthRoles) {
 
 /**
  * Các dòng task dưới lưới tuần — chỉ những dòng user đã chọn (+), đọc ô từ lịch tháng.
+ * TT/TTCC hoặc khớp monthRoles → luôn source=month (khôi phục sync nếu meta mất source).
  */
 export function resolveCathRoles(saved, monthRoles) {
   return localCathRoles(saved).map((entry) => {
     if (entry.source === 'month' || entry.monthKey) {
       return linkMonthRole(entry, monthRoles);
+    }
+    const matched = asArray(monthRoles).find((role) => (
+      role.key === entry.key || fold(role.label) === fold(entry.label)
+    ));
+    if (
+      matched
+      || isCathOnlyRoleLabelOrKey(entry.key)
+      || isCathOnlyRoleLabelOrKey(entry.label)
+    ) {
+      return linkMonthRole({
+        ...entry,
+        monthKey: matched?.key || entry.monthKey || entry.key,
+      }, monthRoles);
     }
     return {
       key: entry.key,
@@ -314,6 +328,24 @@ export function scrubCathTokensFromWeekGrid(grid, staffList, taskList, monthRole
   return { grid: changed ? next : grid, changed };
 }
 
+/** Hàng trống phân tách BS ↔ lịch chuyên môn (TT/TTCC…). */
+export function blankWeekSeparatorRow(width) {
+  const cols = Math.max(1, Number(width) || 1);
+  return Array.from({ length: cols }, () => '');
+}
+
+/** Merge full hàng trống: ô đầu → ô cuối. */
+export function weekCathSeparatorMerge(row, width) {
+  const cols = Math.max(1, Number(width) || 1);
+  if (cols <= 1) return [];
+  return [{ row: Number(row) || 0, col: 0, rowspan: 1, colspan: cols }];
+}
+
+/**
+ * Dòng task dưới lưới tuần.
+ * source=month: luôn đọc lịch tháng (bỏ qua cathGrid rỗng / stub — không khóa sync).
+ * source=local: đọc cathGrid.
+ */
 export function buildCathDisplayRows({ roles, days, sessions, monthGrid, cathGrid, monthRoles }) {
   const grid = cathGrid || {};
   return asArray(roles).map((role) => {
@@ -329,12 +361,15 @@ export function buildCathDisplayRows({ roles, days, sessions, monthGrid, cathGri
     const row = [role.label, '', ''];
     asArray(days).forEach((day) => {
       asArray(sessions).forEach((session) => {
-        const key = cathCellKey(day.iso, role.key, session);
-        const text = Object.prototype.hasOwnProperty.call(grid, key)
-          ? grid[key]
-          : (role.source === 'month'
-            ? readMonthCell(monthGrid, day.iso, monthKey, session)
-            : readCathCell(grid, day.iso, role.key, session));
+        let text = '';
+        if (role.source === 'month') {
+          text = readMonthCell(monthGrid, day.iso, monthKey, session);
+        } else {
+          const key = cathCellKey(day.iso, role.key, session);
+          text = Object.prototype.hasOwnProperty.call(grid, key)
+            ? grid[key]
+            : readCathCell(grid, day.iso, role.key, session);
+        }
         row.push(text || '');
       });
     });
