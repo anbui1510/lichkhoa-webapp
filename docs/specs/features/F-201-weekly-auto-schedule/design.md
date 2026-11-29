@@ -35,6 +35,8 @@ Lưới tuần (`SheetView`): sau hàng BS luôn chèn 1 hàng trống + `mergeC
 
 Pour tháng→tuần: `readMonthCell` alias `tc`↔`truc_chinh`; `runAutoSchedule` dùng `ensureMonthRolesFromGrid`. Sau auto, HOT `loadData` chỉ khi `autoScheduleAt` đổi (tránh khóa lưới). Sửa Bù/Phép gọi `markStaffEdit`.
 
+Đổi tab Tháng→Tuần: chỉ gọi pour khi `!weekGridHasContent(grid)` — tránh ghi đè sửa tay. Sửa ô tuần: `markWeekGridEdit` (`weekGridAt` trong quiet/pending push).
+
 ## Mở rộng
 
 Thêm layer → **bắt buộc** cập nhật BR-201-xx trong spec và mô tả thứ tự trong file (comment header hiện có là source of truth ngắn).

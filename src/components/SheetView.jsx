@@ -31,7 +31,7 @@ import { attachCellDragSwap } from '../logic/cellDragSwap';
 import { applySheetZoom, patchHotCells, watchSheetViewport } from '../logic/sheetViewport';
 import { taskForRole } from '../logic/taskMatch';
 import { buildSessionAlertRow, lockConflictMessages } from '../logic/warningResolve';
-import { buildWeekDays, missingFixedTaskMessages, normalizeWeekStartIso } from '../logic/schedulerEngine';
+import { buildWeekDays, missingFixedTaskMessages, normalizeWeekStartIso, weekGridHasContent } from '../logic/schedulerEngine';
 import { leadingTask, orderCellText } from '../logic/cellOrder';
 import { canEdit, canSee, firstSheetPlan } from '../logic/access';
 import { traineeCovers, traineeOnWeek } from '../logic/traineePeriod';
@@ -1040,17 +1040,19 @@ export function SheetView({
       ? 'week'
       : (visibleMonth && plan === 'month' ? 'month' : plan);
     const prev = prevPlanRef.current;
+    // Chỉ auto-pour tháng→tuần khi lưới tuần đang trống — không ghi đè sửa tay / lịch đã xếp.
     if (
       prev === 'month'
       && active === 'week'
       && !weekMasked
       && canEdit(actor, 'week')
       && onPourWeekFromMonth
+      && !weekGridHasContent(scheduleData.grid)
     ) {
       onPourWeekFromMonth();
     }
     prevPlanRef.current = active;
-  }, [plan, actor, onPourWeekFromMonth, weekMasked]);
+  }, [plan, actor, onPourWeekFromMonth, weekMasked, scheduleData.grid]);
 
   useEffect(() => {
     const hot = hotInstanceRef.current;

@@ -105,6 +105,21 @@ export function emptyWeekGrid(staffList, sessions) {
   return grid;
 }
 
+/** true nếu lưới tuần đã có nội dung ô (không tính note) — dùng chặn auto-pour khi đổi tab. */
+export function weekGridHasContent(grid) {
+  const rows = grid && typeof grid === 'object' ? grid : {};
+  return Object.keys(rows).some((name) => {
+    const row = rows[name];
+    if (!row || typeof row !== 'object') return false;
+    return Object.keys(row).some((key) => {
+      if (key === 'note') return false;
+      const cell = row[key];
+      if (!cell || typeof cell !== 'object') return false;
+      return ['S', 'R', 'C', 'T'].some((session) => String(cell[session] || '').trim());
+    });
+  });
+}
+
 function fold(value) {
   return String(value || '')
     .normalize('NFD')
