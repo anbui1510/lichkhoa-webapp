@@ -28,6 +28,7 @@ import {
   normalizeStore,
   pruneToSingleActiveDept,
   saveStore,
+  flushStore,
   setCloudMeta,
   markWeekNavigation,
   markMonthNavigation,
@@ -934,7 +935,7 @@ export function App() {
   }, [store, useF210SoT]);
 
   useEffect(() => {
-    const flush = () => saveStore(storeRef.current, { skipCloud: useF210SoT });
+    const flush = () => flushStore(storeRef.current, { skipCloud: useF210SoT });
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush();
     };
@@ -944,6 +945,10 @@ export function App() {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onHide);
     };
+  }, [useF210SoT]);
+
+  const flushPersistNow = useCallback(() => {
+    flushStore(storeRef.current, { skipCloud: useF210SoT });
   }, [useF210SoT]);
 
   // ---------- Store update helpers ----------
@@ -1222,7 +1227,8 @@ export function App() {
     if (!Number.isFinite(parsed)) return false;
     const key = field === 'phep' ? 'phepBalance' : 'buBalance';
     const current = staffList.find(person => person.shortName === shortName);
-    if (!current || Number(current[key]) === parsed) return true;
+    if (!current) return false;
+    if (Number(current[key]) === parsed) return true;
     markStaffEdit();
     updateActiveDept(dept => ({
       ...dept,
@@ -2027,7 +2033,7 @@ export function App() {
       onDeleteMonthRole={handleDeleteMonthRole}
       onReorderMonthRole={handleReorderMonthRole}
       onAutoSchedule={canManagePublish || allow('week') ? handleAutoSchedule : undefined}
-      onPourWeekFromMonth={canManagePublish || allow('week') ? runAutoSchedule : undefined}
+      onFlushPersist={flushPersistNow}
       onPublishWeek={canManagePublish ? handlePublishWeek : undefined}
       onUnpublishWeek={canManagePublish ? handleUnpublishWeek : undefined}
       weekPublished={isWeekPublished(activeSheet)}

@@ -656,6 +656,21 @@ export function saveStore(store, { skipCloud = false } = {}) {
   }, 800);
 }
 
+/** Ghi localStorage + push Sheet ngay (không chờ debounce 800ms) — pagehide / đổi tab. */
+export function flushStore(store, { skipCloud = false } = {}) {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(store));
+  } catch (e) {
+    console.error('Failed to flush store to LocalStorage:', e);
+  }
+  if (skipCloud || !cloudPushFn) return;
+  window.clearTimeout(cloudPushTimer);
+  cloudPushTimer = null;
+  Promise.resolve(cloudPushFn(store)).catch((err) => {
+    console.warn('Cloud schedule flush failed:', err?.message || err);
+  });
+}
+
 export function parseImportedStore(text) {
   const parsed = JSON.parse(text);
   if (!parsed || !Array.isArray(parsed.departments)) {

@@ -1,4 +1,6 @@
 import { mondayOf } from './monthSchedule.js';
+import { emptyWeekGrid } from './schedulerEngine.js';
+import { normalizeWeekStartIso } from './weekStartNormalize.js';
 
 const VIEW_TAB_KEY = 'LICHKHOA_VIEW_TAB';
 
@@ -19,6 +21,22 @@ export function markViewSessionStarted() {
   }
 }
 
+function weekSnapshot(sh) {
+  return {
+    grid: sh.grid,
+    warnings: sh.warnings || [],
+    roomWarnings: sh.roomWarnings || [],
+    buGrants: sh.buGrants || {},
+    buPosted: sh.buPosted || {},
+    leaveCuts: sh.leaveCuts || { bu: {}, phep: {} },
+    publishStatus: sh.publishStatus || 'published',
+  };
+}
+
+/**
+ * F5: nhảy về tuần hiện tại và load đúng weeks[monday] (giống openWeek),
+ * không để grid tuần cũ gắn nhầm startDate mới.
+ */
 export function resetActiveSheetView(store) {
   if (!store?.sheetsByDept) return store;
   const deptId = store.activeDeptId || store.departments?.[0]?.id;
@@ -26,13 +44,43 @@ export function resetActiveSheetView(store) {
   if (!dept?.sheets?.length) return store;
   const sheetId = dept.activeSheetId || dept.sheets[0]?.id;
   const weekStart = mondayOf(new Date());
+  const staff = store.departments?.find((d) => d.id === deptId)?.staff || [];
   const sheets = dept.sheets.map((sh) => {
     if (sh.id !== sheetId) return sh;
-    const next = { ...sh, startDate: weekStart };
-    delete next.monthKey;
-    delete next.leaveMonthKey;
-    delete next.studyMonthKey;
-    return next;
+    const clearCursors = (next) => {
+      const out = { ...next };
+      delete out.monthKey;
+      delete out.leaveMonthKey;
+      delete out.studyMonthKey;
+      return out;
+    };
+    if (normalizeWeekStartIso(sh.startDate) === normalizeWeekStartIso(weekStart)) {
+      return clearCursors(sh);
+    }
+    const weeks = { ...(sh.weeks || {}) };
+    if (sh.startDate) weeks[sh.startDate] = weekSnapshot(sh);
+    const saved = weeks[weekStart];
+    const fresh = !saved;
+    return clearCursors({
+      ...sh,
+      weeks,
+      startDate: weekStart,
+      ...(saved || {
+        grid: emptyWeekGrid(staff, sh.daySessions),
+        warnings: [],
+        roomWarnings: [],
+        buGrants: {},
+        buPosted: {},
+        leaveCuts: { bu: {}, phep: {} },
+        publishStatus: 'draft',
+      }),
+      buGrants: fresh ? {} : (saved.buGrants || {}),
+      buPosted: fresh || !Object.prototype.hasOwnProperty.call(saved, 'buPosted')
+        ? (fresh ? {} : undefined)
+        : (saved.buPosted || {}),
+      leaveCuts: (saved && saved.leaveCuts) || { bu: {}, phep: {} },
+      publishStatus: fresh ? 'draft' : (saved.publishStatus || sh.publishStatus || 'published'),
+    });
   });
   return {
     ...store,
