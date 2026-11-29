@@ -149,6 +149,48 @@ test('TC-F304-18: room_meta round-trip (F-211 roomTable on LichTuan)', () => {
   assert.equal(imported.sheets[0].roomTable.matrix[1][1], 'Binh');
 });
 
+test('TC-F219-01: layout_meta round-trip (weekColWidths + cellStyles + weekMerges)', () => {
+  const deptSheets = {
+    activeSheetId: 'sh1',
+    sheets: [{
+      id: 'sh1',
+      name: 'Sheet 1',
+      startDate: '2026-11-30',
+      grid: {},
+      weeks: {},
+      weekColWidths: [78, 48, 48, 120, 120],
+      weekRowHeights: [30, 16, 34],
+      weekMerges: [{ row: 0, col: 3, rowspan: 1, colspan: 2 }],
+      cellStyles: { 'w|AN|2026-12-01|S': { bold: true, bg: '#fff59d' } },
+    }],
+  };
+  const rows = exportWeekRows(deptSheets);
+  assert.ok(rows.some((row) => row[0] === 'layout_meta'));
+  const imported = importWeekRows(rows);
+  assert.deepEqual(imported.sheets[0].weekColWidths, [78, 48, 48, 120, 120]);
+  assert.deepEqual(imported.sheets[0].weekRowHeights, [30, 16, 34]);
+  assert.deepEqual(imported.sheets[0].weekMerges, [{ row: 0, col: 3, rowspan: 1, colspan: 2 }]);
+  assert.equal(imported.sheets[0].cellStyles['w|AN|2026-12-01|S'].bold, true);
+});
+
+test('TC-F219-02: layout_meta monthColWidths round-trip', () => {
+  const deptSheets = {
+    activeSheetId: 'sh1',
+    sheets: [{
+      id: 'sh1',
+      name: 'Sheet 1',
+      startDate: '2026-11-30',
+      grid: {},
+      weeks: {},
+      monthColWidths: { task: 180, d0: 96, d1: 72 },
+    }],
+  };
+  const rows = exportWeekRows(deptSheets);
+  assert.ok(rows.some((row) => row[0] === 'layout_meta'));
+  const imported = importWeekRows(rows);
+  assert.deepEqual(imported.sheets[0].monthColWidths, { task: 180, d0: 96, d1: 72 });
+});
+
 test('TC-F304-05: bundle export/import meta + staff', () => {
   const store = {
     activeDeptId: 'dept_a',

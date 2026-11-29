@@ -123,6 +123,8 @@ function cathActionBar({ onAdd, onRemove, removeTitle }) {
 }
 
 const CATH_ROW_MIN_PX = 34;
+/** Hàng nhãn «Lịch chuyên môn» — ~½ chiều cao hàng dữ liệu (~30px). */
+const SEP_ROW_HEIGHT_PX = 16;
 
 function applyWeekRowHeights(hot, heights, savedRows) {
   const plugin = hot.getPlugin('manualRowResize');
@@ -137,14 +139,21 @@ function applyWeekRowHeights(hot, heights, savedRows) {
   return changed;
 }
 
-function measureWeekRowHeights(hot, table, { alertRow, noteCol, cathStart, cathCount }, savedRows) {
+function measureWeekRowHeights(hot, table, { alertRow, noteCol, cathStart, cathCount, sepIndex }, savedRows) {
   const widths = [];
   for (let index = 0; index < hot.countCols(); index += 1) widths.push(hot.getColWidth(index));
-  const heights = measureWeekHeights(table, widths, { alertRow, noteCol });
+  const heights = measureWeekHeights(table, widths, { alertRow, noteCol, sepIndex });
   for (let row = cathStart; row >= 0 && row < cathStart + cathCount; row += 1) {
     heights[row] = Math.max(heights[row] || 30, CATH_ROW_MIN_PX);
   }
-  return heights.map((height, index) => Math.max(height, savedRows?.[index] || 0));
+  if (sepIndex != null && sepIndex >= 0 && sepIndex < heights.length) {
+    heights[sepIndex] = SEP_ROW_HEIGHT_PX;
+  }
+  return heights.map((height, index) => (
+    sepIndex != null && index === sepIndex
+      ? SEP_ROW_HEIGHT_PX
+      : Math.max(height, savedRows?.[index] || 0)
+  ));
 }
 
 function defaultWeekColWidth(index, noteCol, sessionWidth = SESSION_COL_WIDTH) {
@@ -164,7 +173,7 @@ function fitWeekColumns(hot, { viewport, zoom, noteCol, manual }) {
   syncWeekFrame(hot);
 }
 
-function measureWeekHeights(table, widths, { alertRow, noteCol }) {
+function measureWeekHeights(table, widths, { alertRow, noteCol, sepIndex }) {
   const probe = document.createElement('div');
   probe.style.position = 'absolute';
   probe.style.visibility = 'hidden';
@@ -176,6 +185,7 @@ function measureWeekHeights(table, widths, { alertRow, noteCol }) {
   probe.style.font = '700 0.82rem var(--font-main), sans-serif';
   document.body.appendChild(probe);
   const heights = asArray(table).map((line, rowIndex) => {
+    if (sepIndex != null && rowIndex === sepIndex) return SEP_ROW_HEIGHT_PX;
     const warning = rowIndex === alertRow;
     probe.style.lineHeight = warning ? '1.35' : '1.25';
     probe.style.padding = '4px 5px';
@@ -302,6 +312,8 @@ export function SheetView({
   onDeleteCategory,
   onUpdateRooms,
   onWeekMerges,
+  onWeekLayout,
+  onMonthColWidths,
   onDaySessions,
   leaveEntries,
   studyEntries,
@@ -350,10 +362,15 @@ export function SheetView({
   const patchRef = useRef(onPatchStyles);
   const weekMergesRef = useRef(scheduleData.weekMerges || []);
   const onWeekMergesRef = useRef(onWeekMerges);
+  const onWeekLayoutRef = useRef(onWeekLayout);
   const alertMergeRef = useRef([]);
   const lastAutoScheduleAtRef = useRef(0);
   const roomNamesRef = useRef([]);
-  const weekSizeRef = useRef({ cols: null, rows: null });
+  const weekSizeRef = useRef({
+    cols: Array.isArray(scheduleData.weekColWidths) ? scheduleData.weekColWidths : null,
+    rows: Array.isArray(scheduleData.weekRowHeights) ? scheduleData.weekRowHeights : null,
+    manual: Array.isArray(scheduleData.weekColWidths) && scheduleData.weekColWidths.length > 0,
+  });
   const uiRef = useRef({});
   const [plan, setPlan] = useState('week');
   const [monthGroupKeys, setMonthGroupKeys] = useState(null);
@@ -478,6 +495,23 @@ export function SheetView({
   onNoteRef.current = onUpdateNote;
   onBalanceRef.current = onUpdateBalance;
   patchRef.current = onPatchStyles;
+  onWeekLayoutRef.current = onWeekLayout;
+  // Pull Sheet / F5: nạp độ rộng đã lưu nếu chưa kéo tay trong phiên này.
+  if (
+    Array.isArray(scheduleData.weekColWidths)
+    && scheduleData.weekColWidths.length
+    && !weekSizeRef.current.manual
+  ) {
+    weekSizeRef.current.cols = scheduleData.weekColWidths;
+    weekSizeRef.current.manual = true;
+  }
+  if (
+    Array.isArray(scheduleData.weekRowHeights)
+    && scheduleData.weekRowHeights.length
+    && !weekSizeRef.current.rows
+  ) {
+    weekSizeRef.current.rows = scheduleData.weekRowHeights;
+  }
   weekMergesRef.current = scheduleData.weekMerges || [];
   onWeekMergesRef.current = onWeekMerges;
   bridge.current.styles = scheduleData.cellStyles || {};
@@ -658,8 +692,18 @@ export function SheetView({
     alertMergeRef.current = sepMerges;
 
     const colCount = weekData[0]?.length || 0;
+    const sheetCols = Array.isArray(scheduleData.weekColWidths) ? scheduleData.weekColWidths : null;
+    if (sheetCols?.length === colCount && !weekSizeRef.current.cols) {
+      weekSizeRef.current.cols = sheetCols;
+      weekSizeRef.current.manual = true;
+    }
     const savedCols = weekSizeRef.current.cols;
     const useSavedCols = savedCols && savedCols.length === colCount;
+    if (useSavedCols) weekSizeRef.current.manual = true;
+    const sheetRows = Array.isArray(scheduleData.weekRowHeights) ? scheduleData.weekRowHeights : null;
+    if (sheetRows?.length === weekData.length && !weekSizeRef.current.rows) {
+      weekSizeRef.current.rows = sheetRows;
+    }
     const savedRows = weekSizeRef.current.rows;
     const useSavedRows = savedRows && savedRows.length === weekData.length;
     const frameWidth = containerRef.current?.closest('.sheet-scroll')?.clientWidth || 0;
@@ -670,7 +714,7 @@ export function SheetView({
       useSavedCols && savedCols[index] > 0 ? savedCols[index] : defaultWeekColWidth(index, noteCol, fittedSession)
     ));
     const alertRow = alertIndex;
-    const wrappedHeights = measureWeekHeights(weekData, colWidths, { alertRow, noteCol });
+    const wrappedHeights = measureWeekHeights(weekData, colWidths, { alertRow, noteCol, sepIndex });
     const hot = new window.Handsontable(containerRef.current, {
       data: weekData,
       nestedHeaders: [topHeaders, subHeaders],
@@ -690,6 +734,7 @@ export function SheetView({
       viewportColumnRenderingOffset: 2,
       colWidths,
       rowHeights(index) {
+        if (sepIndex != null && index === sepIndex) return SEP_ROW_HEIGHT_PX;
         const measured = wrappedHeights[index] || 30;
         if (useSavedRows && savedRows[index] > measured) return savedRows[index];
         return measured;
@@ -897,12 +942,14 @@ export function SheetView({
         for (let index = 0; index < this.countCols(); index += 1) widths.push(this.getColWidth(index));
         weekSizeRef.current.manual = true;
         weekSizeRef.current.cols = widths;
+        onWeekLayoutRef.current?.({ weekColWidths: widths });
         const meta = weekEditRef.current;
         const heights = measureWeekRowHeights(this, this.getData(), {
           alertRow: meta.alertIndex,
           noteCol: meta.noteCol,
           cathStart: meta.cathStart,
           cathCount: meta.cathRoles?.length || 0,
+          sepIndex: meta.sepIndex,
         }, weekSizeRef.current.rows);
         const changed = applyWeekRowHeights(this, heights, weekSizeRef.current.rows);
         if (changed) this.render();
@@ -912,9 +959,21 @@ export function SheetView({
         });
       },
       afterRowResize() {
+        const meta = weekEditRef.current;
         const heights = [];
-        for (let index = 0; index < this.countRows(); index += 1) heights.push(this.getRowHeight(index));
+        for (let index = 0; index < this.countRows(); index += 1) {
+          heights.push(
+            meta.sepIndex != null && index === meta.sepIndex
+              ? SEP_ROW_HEIGHT_PX
+              : this.getRowHeight(index)
+          );
+        }
+        if (meta.sepIndex != null && meta.sepIndex >= 0) {
+          const plugin = this.getPlugin('manualRowResize');
+          plugin?.setManualSize?.(meta.sepIndex, SEP_ROW_HEIGHT_PX);
+        }
         weekSizeRef.current.rows = heights;
+        onWeekLayoutRef.current?.({ weekRowHeights: heights });
         requestAnimationFrame(() => {
           syncWeekFrame(this);
           stickWeekFreeze(this);
@@ -1029,6 +1088,7 @@ export function SheetView({
       noteCol: meta.noteCol,
       cathStart: meta.cathStart,
       cathCount: meta.cathRoles?.length || 0,
+      sepIndex: meta.sepIndex,
     }, weekSizeRef.current.rows);
     const changed = applyWeekRowHeights(hot, heights, weekSizeRef.current.rows);
     const align = () => {
@@ -1387,6 +1447,7 @@ export function SheetView({
               columnTitles={scheduleData.monthColumnTitles}
               daySessions={scheduleData.daySessions}
               monthMerges={scheduleData.monthMerges}
+              monthColWidths={scheduleData.monthColWidths}
               cellStyles={scheduleData.cellStyles}
               bridge={bridge}
               formatCtl={formatCtl}
@@ -1403,6 +1464,7 @@ export function SheetView({
               onRenameColumn={onRenameMonthColumn}
               onUpdateCustomCell={onUpdateMonthCustomCell}
               onMerges={onMonthMerges}
+              onColWidths={onMonthColWidths}
               taskList={taskList}
               freezeRows={Number(scheduleData.freeze?.month?.rows) || 0}
               freezeCols={scheduleData.freeze?.month?.cols}

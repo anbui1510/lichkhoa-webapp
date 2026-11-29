@@ -1327,12 +1327,37 @@ export function App() {
 
   const handleWeekMerges = (weekMerges) => {
     if (!allow('week')) return;
+    markWeekGridEdit();
     updateActiveSheet(sh => ({ ...sh, weekMerges }));
+  };
+
+  const handleWeekLayout = (patch) => {
+    if (!allow('week')) return;
+    if (!patch || typeof patch !== 'object') return;
+    markWeekGridEdit();
+    updateActiveSheet((sh) => {
+      const next = { ...sh };
+      if (Array.isArray(patch.weekColWidths) && patch.weekColWidths.length) {
+        next.weekColWidths = patch.weekColWidths.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+      if (Array.isArray(patch.weekRowHeights) && patch.weekRowHeights.length) {
+        next.weekRowHeights = patch.weekRowHeights.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+      }
+      return next;
+    });
   };
 
   const handleMonthMerges = (monthMerges) => {
     if (!allow('month')) return;
+    markMonthLayoutEdit();
     updateActiveSheet(sh => ({ ...sh, monthMerges }));
+  };
+
+  const handleMonthColWidths = (monthColWidths) => {
+    if (!allow('month')) return;
+    if (!monthColWidths || typeof monthColWidths !== 'object') return;
+    markMonthLayoutEdit();
+    updateActiveSheet((sh) => ({ ...sh, monthColWidths: { ...monthColWidths } }));
   };
 
   const handleDaySessions = (daySessions) => {
@@ -1550,6 +1575,8 @@ export function App() {
 
   const handlePatchStyles = (updates) => {
     if (!allowBook()) return;
+    markWeekGridEdit();
+    markMonthLayoutEdit();
     updateActiveSheet(sh => {
       const cellStyles = { ...(sh.cellStyles || {}) };
       Object.entries(updates || {}).forEach(([key, value]) => {
@@ -2054,6 +2081,8 @@ export function App() {
       onDeleteCategory={handleDeleteCategory}
       onUpdateRooms={handleUpdateRooms}
       onWeekMerges={handleWeekMerges}
+      onWeekLayout={handleWeekLayout}
+      onMonthColWidths={handleMonthColWidths}
       onDaySessions={handleDaySessions}
       onFreeze={handleFreeze}
       leaveEntries={activeDept.leaveEntries || []}

@@ -449,6 +449,10 @@ function normalizeWorkbookSheet(sh) {
     cathRoles: cath.cathRoles,
     cathGrid: cath.cathGrid,
     weekMerges: asArray(sh.weekMerges),
+    weekColWidths: asArray(sh.weekColWidths).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0),
+    weekRowHeights: asArray(sh.weekRowHeights).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0),
+    cellStyles: sh.cellStyles && typeof sh.cellStyles === 'object' ? sh.cellStyles : {},
+    monthColWidths: sh.monthColWidths && typeof sh.monthColWidths === 'object' ? sh.monthColWidths : {},
   };
 }
 

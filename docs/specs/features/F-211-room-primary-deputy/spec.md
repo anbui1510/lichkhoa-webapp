@@ -34,7 +34,7 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | BR-211-02 | Phòng có tên, thiếu chính | Cảnh báo rõ |
 | BR-211-03 | Auto; chính miss session (khóa BP / nghỉ) | Thử **Hỗ trợ** theo phòng; hỗ trợ nhận buổi còn trống |
 | BR-211-03b | Hàng **Chính** | BS ưu tiên xếp phòng trong ô (vd. Trang→cc, Thịnh→b6) |
-| BR-211-03c | Hàng **Hỗ trợ** | BS nhận phòng đó **chỉ khi** BS Chính của phòng bị chặn BP (SN/RO/PKTC…) |
+| BR-211-03c | Hàng **Hỗ trợ** | BS nhận phòng đó **chỉ khi** BS Chính của phòng bị chặn BP (SN/RO/PKTC…); **lúc có lúc không trên lưới là đúng** — không phải lỗi (vd. An/Hưng hỗ trợ: chỉ nhận BP buổi chính bận RT/VG/TT…) |
 | BR-211-04 | Hết chính + hỗ trợ | Trống + `roomWarnings` / live alert `Thiếu BP …` (vd. cc); cảnh báo theo **từng buổi** còn thiếu (không nuốt khi chỉ xếp được 1 buổi); hiện trên **cả Sáng và Chiều** khi cả hai buổi thiếu (không bị Thiếu T1/HV che) |
 | BR-211-04b | Lưới tuần sửa tay (không auto) | `liveRoomShortageMessages` vẫn hiện Thiếu BP khi chính+hỗ trợ bị khóa BP |
 | BR-211-04c | Token ô «TT chính» / task code `TT` | Khớp task khóa BP (không chỉ so mã tuyệt đối) |
