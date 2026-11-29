@@ -10,7 +10,9 @@ export const MONTH_ROLES = [
   { key: 'sa', label: 'SA' },
   { key: 'tt_chinh', label: 'TT chính' },
   { key: 'tt_phu', label: 'TT phụ' },
-  { key: 'ttcc', label: 'TTCC phụ' }
+  { key: 'ttcc_chinh', label: 'TTCC chính' },
+  { key: 'ttcc', label: 'TTCC phụ' },
+  { key: 'ttcc_phu', label: 'TTCC phụ' },
 ];
 
 export const MONTH_DAY_HEADERS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];

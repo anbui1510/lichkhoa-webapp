@@ -1,6 +1,6 @@
 import { asArray } from './sheetStore/tableUtils.js';
 import { splitTaskCodes } from './cellOrder.js';
-import { readMonthCell } from './monthSchedule.js';
+import { monthRoleKeyAliases, readMonthCell, sessionCellKey } from './monthSchedule.js';
 import { showsBelow } from './taskDisplay.js';
 import { taskForRole } from './taskMatch.js';
 import { showsOnWeek } from './taskDisplay.js';
@@ -195,10 +195,63 @@ export function cathMonthKeyForRole(role, monthRoles = []) {
   return monthKey;
 }
 
-/** Đọc ô tháng cho hàng cath — thử alias key (ttcc ↔ ttcc_chinh, …). */
+/** Ứng viên khóa tháng cho hàng cath (preset + role_* legacy + alias). */
+export function cathMonthKeyCandidates(role, monthRoles = []) {
+  const list = asArray(monthRoles);
+  const primary = cathMonthKeyForRole(role, list);
+  const ordered = [];
+  const push = (key) => {
+    const k = String(key || '').trim();
+    if (!k || ordered.includes(k)) return;
+    ordered.push(k);
+  };
+  push(primary);
+  push(role?.monthKey);
+  push(role?.key);
+  monthRoleKeyAliases(primary).forEach(push);
+  const want = cathOnlySignature(role?.label || role?.monthKey || role?.key);
+  if (want) {
+    list.forEach((item) => {
+      if (
+        cathOnlySignature(item.label) === want
+        || cathOnlySignature(item.key) === want
+      ) push(item.key);
+    });
+  }
+  return ordered;
+}
+
+/**
+ * Đọc ô tháng cho hàng cath.
+ * Thử preset (tt_chinh…) rồi key role_* còn trên Sheet / lưới cũ — không để remap khóa làm trống hàng.
+ */
 export function readMonthCellForCathRole(monthGrid, iso, role, session, monthRoles = []) {
-  const primary = cathMonthKeyForRole(role, monthRoles);
-  return readMonthCell(monthGrid, iso, primary, session);
+  const grid = monthGrid || {};
+  const candidates = cathMonthKeyCandidates(role, monthRoles);
+  for (const rk of candidates) {
+    for (const alias of monthRoleKeyAliases(rk)) {
+      const keyed = sessionCellKey(iso, alias, session);
+      if (Object.prototype.hasOwnProperty.call(grid, keyed)) return grid[keyed] ?? '';
+      if (session === 'S' && Object.prototype.hasOwnProperty.call(grid, `${iso}|${alias}`)) {
+        return grid[`${iso}|${alias}`] ?? '';
+      }
+    }
+  }
+  // Soft scan: ô tháng cùng ngày/session, chữ ký TT/TTCC khớp label hàng (dữ liệu lệch key).
+  const want = cathOnlySignature(role?.label || role?.monthKey || role?.key);
+  if (want && isCathOnlyRoleLabelOrKey(role?.label || role?.key || role?.monthKey)) {
+    for (const cellKey of Object.keys(grid)) {
+      const parts = String(cellKey).split('|');
+      if (parts[0] !== iso) continue;
+      if (parts.length >= 3 && parts[2] !== session) continue;
+      if (parts.length === 2 && session !== 'S') continue;
+      const rk = parts[1] || '';
+      const roleMeta = asArray(monthRoles).find((item) => item.key === rk);
+      const sig = cathOnlySignature(roleMeta?.label || rk);
+      if (sig === want) return grid[cellKey] ?? '';
+    }
+  }
+  return readMonthCell(grid, iso, candidates[0] || '', session);
 }
 
 /**

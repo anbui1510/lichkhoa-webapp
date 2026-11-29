@@ -63,6 +63,7 @@ import {
 } from './logic/monthSchedule';
 import {
   cathCellKey,
+  cathMonthKeyForRole,
   CATH_ADD_SLOT_KEY,
   localCathRoles,
   resolveCathRoles,
@@ -1402,10 +1403,28 @@ export function App() {
   const handleUpdateCathCell = (iso, rowKey, session, value) => {
     if (!allow('week')) return;
     markMonthLayoutEdit();
-    updateActiveSheet(sh => ({
-      ...sh,
-      cathGrid: { ...(sh.cathGrid || {}), [cathCellKey(iso, rowKey, session)]: value ?? '' }
-    }));
+    updateActiveSheet((sh) => {
+      const monthRoles = ensureMonthRolesFromGrid(
+        resolveMonthRoles(sh.monthRoles),
+        sh.monthGrid || {},
+      );
+      const role = resolveCathRoles(sh.cathRoles, monthRoles).find((item) => item.key === rowKey);
+      // Hàng source=month: ghi monthGrid (đồng bộ lịch tháng); local: cathGrid.
+      if (role?.source === 'month') {
+        const monthKey = cathMonthKeyForRole(role, monthRoles) || role.monthKey || rowKey;
+        return {
+          ...sh,
+          monthGrid: {
+            ...(sh.monthGrid || {}),
+            [sessionCellKey(iso, monthKey, session)]: value ?? '',
+          },
+        };
+      }
+      return {
+        ...sh,
+        cathGrid: { ...(sh.cathGrid || {}), [cathCellKey(iso, rowKey, session)]: value ?? '' },
+      };
+    });
   };
 
   const handleRenameCathRole = (rowKey, raw) => {

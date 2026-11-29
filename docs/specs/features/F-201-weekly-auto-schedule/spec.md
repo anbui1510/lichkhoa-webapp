@@ -40,13 +40,13 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | BR-201-05 | 5 | Pin bác sĩ trước; task tuần theo thứ tự Quản lý Task; task tháng / P, BÙ, CT, H không pour tuần |
 | BR-201-06 | Session | Task khoa chỉ slot Sáng/Chiều đã chọn; khóa chỉ block session đó |
 | BR-201-07 | Bấm nút «Tự động xếp lịch» | Confirm «Bạn có chắc chắn muốn tự động xếp lịch không?» — Hủy thì không chạy; Đồng ý thì sinh lại lưới từ tháng/nghỉ/task (mọi lần bấm) |
-| BR-201-08 | Hàng task dưới (TT chính/phụ, TTCC…) `source=month` | Luôn đồng bộ tên từ lịch tháng theo ngày/session — không bị cathGrid rỗng khóa |
+| BR-201-08 | Hàng task dưới (TT chính/phụ, TTCC…) `source=month` | Luôn đồng bộ tên từ lịch tháng theo ngày/session — không bị cathGrid rỗng khóa; đọc thử preset + `role_*` legacy + alias (remap `tt_chinh` không làm mất ô cũ) |
 | BR-201-09 | Lưới tuần | Luôn 1 hàng trống giữa BS cuối và khối lịch chuyên môn; hàng đó merge ô đầu → ô cuối |
 | BR-201-10 | Đọc ô tháng | Alias khóa `tc`↔`truc_chinh` (và cot1/c1, tt/tt_chinh, ttcc…) khi pour / hiển thị |
 | BR-201-13 | Task TT/TTCC → dòng tháng / hàng cath | `monthRoleFromTask` gắn `tt_chinh`/`tt_phu`/`ttcc` (không `role_<id>`); cath `role_*`+label TT đọc lại `tt_chinh` |
 | BR-201-11 | Sau auto-schedule | `loadData` HOT chỉ khi `autoScheduleAt` đổi — không khóa/ghi đè ô đang sửa |
 | BR-201-12 | Sửa Bù/Phép trên lưới tuần | Lưu staff + `markStaffEdit` (không bị pull Sheet ghi đè) |
-| BR-201-14 | Đổi tab Tháng → Tuần | **Không** auto-pour — chỉ nút «Tự động xếp lịch» (có confirm). `finishEditing` + `flushStore` trước khi đổi tab để ô đang sửa kịp ghi store/Sheet |
+| BR-201-14 | Đổi tab Tháng → Tuần | **Không** auto-pour — chỉ nút «Tự động xếp lịch» (có confirm). `finishEditing` + `flushStore`; paint lại HOT từ `weekData` (TT/TTCC live month) khi vào tab tuần |
 | BR-201-15 | Sửa ô / ghi chú lịch tuần | `markWeekGridEdit` — quiet pull + vẫn push Sheet dù remote `_meta` mới hơn |
 
 ## Test cases (manual / future automated)
@@ -71,6 +71,8 @@ Từ lịch tháng, nghỉ, dạy, pin bác sĩ và danh sách task — điền 
 | TC-F201-13 | Pour tuần roles=`tc` grid=`truc_chinh` | Ô BS có TN/VG (encode) + SN vẫn đổ |
 | TC-F201-CATH-14 | TT + cathGrid stub | Tên từ monthGrid |
 | TC-F201-CATH-15 | cath `role_task_tt` label TT | `monthKey`→`tt_chinh`, hiện tên tháng |
+| TC-F201-CATH-16 | remap `tt_chinh` nhưng `monthGrid` còn `role_*` | Vẫn hiện tên từ ô legacy |
+| TC-F201-CATH-17 | TTCC chính/phụ `role_*` riêng | Không đè nhầm sang một khóa `ttcc` |
 | TC-F201-14 | `weekGridHasContent` lưới trống | false |
 | TC-F201-15 | ô có SN | true (note không tính) |
 | TC-F201-16 | `weekGridAt` | quiet + pending push |

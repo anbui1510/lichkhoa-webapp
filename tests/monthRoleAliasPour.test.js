@@ -80,3 +80,52 @@ test('TC-F201-CATH-15: cath role_task_tt + label TT vẫn đọc tt_chinh', () =
   });
   assert.equal(rows[0][3], 'THỊNH');
 });
+
+test('TC-F201-CATH-16: remap tt_chinh nhưng monthGrid còn role_* → vẫn hiện tên', () => {
+  const monthRoles = [{ key: 'tt_chinh', label: 'TT chính' }];
+  const roles = resolveCathRoles(
+    [{ key: 'role_task_tt', label: 'TT chính', source: 'month', monthKey: 'role_task_tt', explicit: true }],
+    monthRoles,
+  );
+  assert.equal(roles[0].monthKey, 'tt_chinh');
+  const rows = buildCathDisplayRows({
+    roles,
+    days: [{ iso: '2026-11-23' }],
+    sessions: ['S', 'C'],
+    monthGrid: {
+      '2026-11-23|role_task_tt|S': 'THỊNH',
+      '2026-11-23|role_task_tt|C': 'ÂN',
+    },
+    cathGrid: {},
+    monthRoles,
+  });
+  assert.equal(rows[0][3], 'THỊNH');
+  assert.equal(rows[0][4], 'ÂN');
+});
+
+test('TC-F201-CATH-17: TTCC chính/phụ role_* không đè nhầm sang ttcc chung', () => {
+  const monthRoles = [
+    { key: 'role_ttcc_chinh', label: 'TTCC chính' },
+    { key: 'role_ttcc_phu', label: 'TTCC phụ/' },
+  ];
+  const roles = resolveCathRoles(
+    [
+      { key: 'role_ttcc_chinh', label: 'TTCC chính', source: 'month', monthKey: 'role_ttcc_chinh', explicit: true },
+      { key: 'role_ttcc_phu', label: 'TTCC phụ/', source: 'month', monthKey: 'role_ttcc_phu', explicit: true },
+    ],
+    monthRoles,
+  );
+  const rows = buildCathDisplayRows({
+    roles,
+    days: [{ iso: '2026-11-23' }],
+    sessions: ['S'],
+    monthGrid: {
+      '2026-11-23|role_ttcc_chinh|S': 'A',
+      '2026-11-23|role_ttcc_phu|S': 'B',
+    },
+    cathGrid: {},
+    monthRoles,
+  });
+  assert.equal(rows[0][3], 'A');
+  assert.equal(rows[1][3], 'B');
+});

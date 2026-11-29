@@ -992,16 +992,19 @@ export function SheetView({
 
   useEffect(() => {
     const hot = hotInstanceRef.current;
+    if (!hot) return;
+    // Tab tháng/nghỉ suspend HOT — khi quay lại tuần phải paint lại weekData
+    // (TT/TTCC đọc live từ monthGrid) không cần generateWeeklySchedule.
+    if (plan !== 'week') return;
     // Chỉ loadData khi stamp auto-schedule đổi — tránh khóa lưới / ghi đè ô đang sửa.
     const autoAt = Number(scheduleData.autoScheduleAt) || 0;
-    const forceReload = Boolean(hot && autoAt > 0 && autoAt !== lastAutoScheduleAtRef.current);
+    const forceReload = Boolean(autoAt > 0 && autoAt !== lastAutoScheduleAtRef.current);
     if (forceReload) lastAutoScheduleAtRef.current = autoAt;
     if (forceReload) {
       hot.loadData(weekData);
     } else {
       patchHotCells(hot, weekData);
     }
-    if (!hot) return;
     const meta = weekEditRef.current;
     const heights = measureWeekRowHeights(hot, weekData, {
       alertRow: meta.alertIndex,
@@ -1013,12 +1016,13 @@ export function SheetView({
     const align = () => {
       if (hot.isDestroyed) return;
       if (changed || forceReload) hot.render();
+      else hot.render?.();
       syncWeekFrame(hot);
       stickWeekFreeze(hot);
     };
     requestAnimationFrame(() => requestAnimationFrame(align));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paintKey, scheduleData.autoScheduleAt]);
+  }, [paintKey, scheduleData.autoScheduleAt, plan]);
 
   useEffect(() => {
     if (plan !== 'week') return;
@@ -1040,6 +1044,8 @@ export function SheetView({
       return undefined;
     }
     hot.resumeRender?.();
+    // Paint lại sau suspend — hàng TT/TTCC lấy từ monthGrid trong weekData.
+    patchHotCells(hot, weekData);
     bridge.current.hot = hot;
     bridge.current.describe = (row, col) => describeRef.current(row, col);
     bridge.current.getSelectedEntries = () => selectedEntries(hot, describeRef.current);
@@ -1057,7 +1063,9 @@ export function SheetView({
       hot.render();
     });
     return () => cancelAnimationFrame(id);
-  }, [plan, zoom]);
+    // weekData: khi vào tab tuần cần bản cath mới nhất từ monthGrid
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, zoom, paintKey]);
 
   const activeSheetMeta = sheets.find(s => s.id === activeSheetId);
 
