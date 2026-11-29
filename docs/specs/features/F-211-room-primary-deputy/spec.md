@@ -42,6 +42,7 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | BR-211-05 | Auto tuần | BR-201-01…06 giữ nguyên trừ phòng (FR5) |
 | BR-211-06 | Warning “chưa chọn Trách nhiệm” nhưng task đã trên grid | Lọc bỏ (OQ-1 subset) |
 | BR-211-07 | Staff hiện trên Lịch tuần | Đổ `shortName` lên **hàng đầu**; nhãn cột trái `BS` / `Chính` / `Hỗ trợ`; không xóa nhãn khi sync |
+| BR-211-20 | HV/Hỗ trợ (title/position) trên hàng Chính có phòng | Vẫn đổ BP lên lịch tuần; **không** đủ để hết cảnh báo — nếu không có BS chính khoa (không phải HV/Hỗ trợ) free/có phòng → vẫn `Thiếu BP` / roomWarnings |
 
 ## Test cases
 
@@ -65,6 +66,7 @@ Bảng Phân công bệnh phòng hỗ trợ BS chính + BS phụ có thứ tự;
 | TC-F211-17 | Ô «TT chính», task code `TT` khóa BP | `liveRoomShortageMessages` vẫn thiếu cc |
 | TC-F211-18 | Cùng T3 với Thiếu T1 + RO khóa VG | `Thiếu BP cc` ở **Sáng và Chiều** |
 | TC-F211-19 | TT chính display=lower trên tháng | Auto không đổ cc cho hỗ trợ; `roomWarnings` thiếu cc |
+| TC-F211-20 | HV trên Chính phòng b2; không BS cột | Đổ b2 cho HV; `roomWarnings` / live vẫn thiếu BP b2 |
 
 ## Tiêu chí hoàn thành
 

@@ -8,6 +8,7 @@ import { readMonthCell, sessionLabel } from './monthSchedule.js';
 import { readCathCell } from './cathSchedule.js';
 import { isWardAlertTask, taskAlerts } from './taskAlert.js';
 import { taskForCellToken, taskForRole, taskLocksTarget } from './taskMatch.js';
+import { isCoreWardDoctor } from './traineePeriod.js';
 
 const DEFAULT_ROW_HEIGHT = 32;
 const DEFAULT_COL_WIDTH = 120;
@@ -380,6 +381,14 @@ function anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList) {
   ));
 }
 
+function coreHasRoom(grid, staffList, dayIndex, session, room, taskList) {
+  const needle = fold(room);
+  return asArray(staffList).some((person) => (
+    isCoreWardDoctor(person)
+    && cellTokens(grid, person, dayIndex, session, taskList).some((code) => fold(code) === needle)
+  ));
+}
+
 /**
  * Cảnh báo thiếu BP live từ lưới tuần + bảng phòng (không cần chạy lại auto).
  * Khi chính + hỗ trợ đều bị khóa BP / nghỉ → «Bệnh phòng … không xếp được …».
@@ -426,19 +435,29 @@ export function liveRoomShortageMessages({
       ...(deputies || []).flatMap((name) => matchStaffNames(name, staffList)),
     ].filter((person, index, list) => list.findIndex((item) => item.id === person.id) === index);
     if (!ordered.length) return;
+    const coreOrdered = ordered.filter((person) => isCoreWardDoctor(person));
+    const warnPool = coreOrdered.length ? coreOrdered : ordered;
 
     const extras = { monthGrid, monthRoles, cathGrid, cathRoles, days: dayList };
     slotsByDay.forEach((useSessions, dayIndex) => {
       const day = dayList[dayIndex];
       if (!day) return;
+      // BR-211-20: có phòng trên lưới nhờ HV/Hỗ trợ vẫn thiếu nếu không có BS chính khoa free/có phòng.
       const missed = useSessions.filter((session) => {
-        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
+        if (coreHasRoom(grid, staffList, dayIndex, session, room, taskList)) return false;
+        if (coreOrdered.length) {
+          return !coreOrdered.some((person) => (
+            !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
+          ));
+        }
+        // Không có BS chính khoa trên bảng phòng — chỉ HV/Hỗ trợ: luôn thiếu (dù đã đổ phòng).
+        if (anyoneHasRoom(grid, staffList, dayIndex, session, room, taskList)) return true;
         return !ordered.some((person) => (
           !personBlockedForWard(grid, person, dayIndex, session, wardTask, taskList, extras)
         ));
       });
       if (!missed.length) return;
-      const tried = ordered.map((person) => person.shortName).join(', ');
+      const tried = warnPool.map((person) => person.shortName).join(', ');
       messages.push(
         `Bệnh phòng ${room}: không xếp được ${day.dayName} ${day.dateStr}`
         + ` (${missed.map((id) => sessionLabel(id) || id).join(', ')})`
