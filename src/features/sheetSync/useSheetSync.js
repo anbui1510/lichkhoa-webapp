@@ -75,16 +75,17 @@ export function useSheetSync({
 
   /**
    * @param {{ allowSoft?: boolean, announce?: boolean }} [opts]
-   * announce=false (F5 / interval / push nền): KHÔNG hiện banner đỏ cho lỗi mạng tạm.
-   * announce=true (nút Đồng bộ): mới hiện lỗi/notice.
+   * Có cache: F5/push nền fail mạng → im lặng + retry (tránh spam).
+   * Chưa có cache (máy mới / ?sheet=): LUÔN hiện lỗi — không được giả «Chưa có nhân sự».
    */
   const reportBridgeFailure = useCallback((error, { allowSoft = true, announce = false } = {}) => {
     if (isBridgeAbortError(error)) return;
     const msg = error?.message || 'Lỗi đồng bộ Sheet.';
     const hasCache = localStoreHasUsableSheetCache(storeRef.current);
     const transient = isRetryableBridgeNetworkError(error) || error?.code === 'BRIDGE_NETWORK';
-    if (allowSoft && transient) {
-      if (hasCache) sheetHydratedRef.current = true;
+    // Soft chỉ khi ĐÃ có NhanSu/Task local — máy mới không cache thì phải báo đỏ.
+    if (allowSoft && transient && hasCache) {
+      sheetHydratedRef.current = true;
       setSheetSyncError('');
       if (announce) {
         setSheetSyncNotice(
@@ -101,8 +102,17 @@ export function useSheetSync({
       });
       return;
     }
-    // Chỉ banner đỏ khi user chủ động Đồng bộ, hoặc chưa có cache mà lỗi nghiệp vụ (401/403…).
     if (announce || !hasCache) setSheetSyncError(msg);
+    else if (transient) {
+      clearSoftRetries();
+      SOFT_RETRY_MS.forEach((ms) => {
+        const id = window.setTimeout(() => {
+          if (!sessionAbortRef.current || sessionAbortRef.current.signal.aborted) return;
+          void pullFromSheetRef.current?.(true, { announce: false });
+        }, ms);
+        softRetryTimersRef.current.push(id);
+      });
+    }
   }, [clearSoftRetries, storeRef]);
 
   const patchCloudUpdatedAt = useCallback((updatedAt) => {
