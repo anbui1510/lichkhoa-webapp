@@ -17,6 +17,7 @@ import { KhoaSetupGuide } from '../../sheetSync/KhoaSetupGuide';
 import { DeptIdentitySettings } from '../../sheetSync/DeptIdentitySettings';
 import { isSheetBackend } from '../../../config/dataBackend';
 import { resolveTenant } from '../../../config/tenant';
+import { hasLiveGoogleIdToken } from '../../sheetSync/googleIdToken';
 
 const TABS = [
   ['profile', 'Hồ sơ'],
@@ -149,7 +150,17 @@ export function AccountPage({
       {user && offline && (
         <div className="account-card account-auth">
           <h3>Đăng nhập bằng Google</h3>
-          <p className="form-hint">Tài khoản Google dùng cho cả đăng nhập và đăng ký. Email Google sẽ gắn với quyền nhân sự.</p>
+          {isSheetBackend() && !hasLiveGoogleIdToken() ? (
+            <Alert className="mb-3 border-destructive/50">
+              <AlertTitle>Cần bấm Google một lần nữa</AlertTitle>
+              <AlertDescription>
+                Phiên còn email nhưng token Google đã hết (~1 giờ) hoặc mất sau khi đóng tab — F5 không lấy lại token.
+                Bấm nút Google bên dưới → app sẽ kéo NhanSu từ Sheet ngay (không phải lỗi «Admin chưa thêm BS»).
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <p className="form-hint">Tài khoản Google dùng cho cả đăng nhập và đăng ký. Email Google sẽ gắn với quyền nhân sự.</p>
+          )}
           <GoogleSignInButton disabled={busy} onCredential={(credential) => run(() => loginWithGoogle(credential))} />
         </div>
       )}
