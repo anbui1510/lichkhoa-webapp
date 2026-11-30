@@ -42,6 +42,7 @@ Sau **Retry deployment**, kiểm tra **Source → commit** trùng `main` mới n
 | `VITE_DATA_BACKEND` | `sheet` |
 | `VITE_SHEET_BRIDGE_URL` | URL Web App [Apps Script](./DEPLOY-GOOGLE-SHEETS.md) (một URL dùng cho mọi khoa) |
 | `VITE_GOOGLE_CLIENT_ID` | OAuth Client ID Web — thêm **Authorized JavaScript origins** cho URL Pages (production + preview) |
+| `SHEET_BRIDGE_PROXY_SECRET` | **Khuyến nghị** — chuỗi bí mật trùng Apps Script property `BRIDGE_PROXY_SECRET` (hết lỗi UrlFetchApp; [SETUP 5c](./SETUP-BRIDGE-IT-ONCE.md)) |
 
 Sau khi đổi `VITE_*` → **Retry deployment**.
 

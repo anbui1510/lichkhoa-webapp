@@ -1,13 +1,23 @@
 /**
- * F-304 — same-origin proxy → Apps Script Web App.
- * Tránh CORS / HTML 403 từ script.google.com khi browser fetch trực tiếp.
+ * F-304 / F-308 — same-origin proxy → Apps Script.
+ * 1) Hết CORS browser→script.google.com
+ * 2) Xác thực Google idToken tại đây → gửi verifiedEmail + proxySecret
+ *    → Apps Script không cần UrlFetchApp (hết lỗi authorizeBridgeAllOnce).
  *
- * Cloudflare Pages: file này → route POST /api/sheet-bridge
- * Env: SHEET_BRIDGE_URL (ưu tiên) hoặc VITE_SHEET_BRIDGE_URL (đã có sẵn trên CF).
+ * Env:
+ * - VITE_SHEET_BRIDGE_URL / SHEET_BRIDGE_URL
+ * - SHEET_BRIDGE_PROXY_SECRET (khuyến nghị) — trùng Script Property BRIDGE_PROXY_SECRET
+ * - VITE_GOOGLE_CLIENT_ID (aud check)
  */
+
+import { verifyGoogleIdToken } from '../lib/verifyGoogleIdToken.js';
 
 function bridgeTarget(env) {
   return String(env?.SHEET_BRIDGE_URL || env?.VITE_SHEET_BRIDGE_URL || '').trim();
+}
+
+function proxySecret(env) {
+  return String(env?.SHEET_BRIDGE_PROXY_SECRET || env?.BRIDGE_PROXY_SECRET || '').trim();
 }
 
 export async function onRequestPost(context) {
@@ -26,11 +36,38 @@ export async function onRequestPost(context) {
     return Response.json({ error: 'Body không hợp lệ.' }, { status: 400 });
   }
 
+  let payload = {};
+  try {
+    payload = bodyText ? JSON.parse(bodyText) : {};
+  } catch {
+    return Response.json({ error: 'Body không phải JSON.' }, { status: 400 });
+  }
+
+  const secret = proxySecret(context.env);
+  if (secret) {
+    try {
+      const email = await verifyGoogleIdToken(
+        payload.idToken,
+        context.env.VITE_GOOGLE_CLIENT_ID || context.env.GOOGLE_CLIENT_ID || ''
+      );
+      payload = {
+        ...payload,
+        verifiedEmail: email,
+        proxySecret: secret,
+      };
+    } catch (error) {
+      return Response.json(
+        { error: error?.message || 'Token Google không hợp lệ.' },
+        { status: error?.status || 401 }
+      );
+    }
+  }
+
   try {
     const upstream = await fetch(target, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: bodyText,
+      body: JSON.stringify(payload),
       redirect: 'follow',
     });
     const text = await upstream.text();

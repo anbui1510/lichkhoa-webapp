@@ -83,6 +83,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-48 | Browser → Apps Script | FE gọi **same-origin** `POST /api/sheet-bridge` (Pages Function / Vite middleware proxy tới `VITE_SHEET_BRIDGE_URL`); hết CORS/HTML 403 từ `script.google.com`. Fallback direct URL khi proxy 404/405 |
 | BR-304-49 | Push / pull / interval nền fail mạng (`BRIDGE_NETWORK`) | Có cache local: không banner đỏ (trừ `announce`). **Chưa có cache** (máy mới / `?sheet=`): **luôn** `sheetSyncError` — không được im lặng rồi hiện «Chưa có nhân sự» |
 | BR-304-50 | Sheet backend + roster local trống | Card «Liên kết hồ sơ» nói rõ cần Đồng bộ từ Sheet; không đổ lỗi «Admin chưa thêm BS» khi Sheet NhanSu đã có dữ liệu |
+| BR-304-51 | Cloudflare có `SHEET_BRIDGE_PROXY_SECRET` + Apps Script `BRIDGE_PROXY_SECRET` khớp | Proxy xác thực `idToken` → gửi `verifiedEmail`; Apps Script **không** gọi UrlFetchApp (hết lỗi authorize 5b) |
 
 ## Test cases
 

@@ -20,13 +20,9 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents || '{}');
     var action = body.action;
-    var idToken = body.idToken;
-    if (!idToken) {
-      return jsonOut({ error: 'Thiếu idToken.' }, 400);
-    }
     var email;
     try {
-      email = verifyIdToken_(idToken);
+      email = resolveRequestEmail_(body);
     } catch (tokenErr) {
       return jsonOut({ error: String(tokenErr.message || tokenErr) }, 401);
     }
@@ -203,6 +199,44 @@ function jsonOut(obj, status) {
   var out = ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
   return out;
+}
+
+/**
+ * F-308 — ưu tiên email đã xác thực bởi Cloudflare proxy (không cần UrlFetchApp).
+ * Script Property BRIDGE_PROXY_SECRET phải trùng Cloudflare SHEET_BRIDGE_PROXY_SECRET.
+ */
+function resolveRequestEmail_(body) {
+  var secret = String(
+    PropertiesService.getScriptProperties().getProperty('BRIDGE_PROXY_SECRET') || ''
+  ).trim();
+  var incomingSecret = String(body && body.proxySecret ? body.proxySecret : '').trim();
+  var verified = String(body && body.verifiedEmail ? body.verifiedEmail : '')
+    .trim()
+    .toLowerCase();
+  if (secret && incomingSecret && secret === incomingSecret && verified && verified.indexOf('@') > 0) {
+    return verified;
+  }
+  var idToken = body && body.idToken;
+  if (!idToken) {
+    throw new Error(
+      'Thiếu idToken. Nếu dùng proxy: set Cloudflare SHEET_BRIDGE_PROXY_SECRET ' +
+        'và Apps Script Property BRIDGE_PROXY_SECRET (cùng giá trị).'
+    );
+  }
+  try {
+    return verifyIdToken_(idToken);
+  } catch (err) {
+    var msg = String(err && err.message ? err.message : err);
+    if (/UrlFetchApp|external_request|permission/i.test(msg)) {
+      throw new Error(
+        'Bridge chưa có quyền UrlFetchApp. Cách mới (không cần Chạy authorize): ' +
+          'Cloudflare Pages → biến SHEET_BRIDGE_PROXY_SECRET + Apps Script → Project Settings → ' +
+          'Script properties → BRIDGE_PROXY_SECRET (cùng chuỗi bí mật) + Deploy New version Code.gs. ' +
+          'Chi tiết: docs/SETUP-BRIDGE-IT-ONCE.md mục 5c.'
+      );
+    }
+    throw err;
+  }
 }
 
 function verifyIdToken_(idToken) {

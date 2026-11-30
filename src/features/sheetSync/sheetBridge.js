@@ -40,10 +40,13 @@ function normalizeBridgeError(message) {
     );
   }
   if (/spreadsheetId không hợp lệ/i.test(msg)) return msg;
-  if (/UrlFetchApp\.fetch|script\.external_request/i.test(msg)) {
+  if (/UrlFetchApp|external_request|BRIDGE_PROXY_SECRET|authorizeBridge/i.test(msg)) {
+    // Giữ nguyên message từ bridge/proxy nếu đã hướng dẫn 5c; không đè bản cũ 5b.
+    if (/SHEET_BRIDGE_PROXY_SECRET|mục 5c|proxy/i.test(msg)) return msg;
     return (
-      'Bridge chưa có quyền UrlFetchApp (xác thực Google token). IT: chạy authorizeBridgeAllOnce ' +
-      'rồi Deploy New version (Execute as: Me). Chi tiết: docs/SETUP-BRIDGE-IT-ONCE.md mục 5b.'
+      'Bridge chưa UrlFetchApp. Cách mới (khuyến nghị, không cần Chạy authorize): ' +
+      'Cloudflare → SHEET_BRIDGE_PROXY_SECRET + Apps Script Script properties → BRIDGE_PROXY_SECRET ' +
+      '(cùng chuỗi) + Deploy New version Code.gs. Chi tiết: docs/SETUP-BRIDGE-IT-ONCE.md mục 5c.'
     );
   }
   return msg || 'Lỗi đồng bộ Sheet.';
