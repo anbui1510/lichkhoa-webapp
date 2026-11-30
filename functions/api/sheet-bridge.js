@@ -1,13 +1,7 @@
 /**
  * F-304 / F-308 — same-origin proxy → Apps Script.
- * 1) Hết CORS browser→script.google.com
- * 2) Xác thực Google idToken tại đây → gửi verifiedEmail + proxySecret
- *    → Apps Script không cần UrlFetchApp (hết lỗi authorizeBridgeAllOnce).
- *
- * Env:
- * - VITE_SHEET_BRIDGE_URL / SHEET_BRIDGE_URL
- * - SHEET_BRIDGE_PROXY_SECRET (khuyến nghị) — trùng Script Property BRIDGE_PROXY_SECRET
- * - VITE_GOOGLE_CLIENT_ID (aud check)
+ * BẮT BUỘC có SHEET_BRIDGE_PROXY_SECRET hoặc BRIDGE_PROXY_SECRET trên Cloudflare
+ * (runtime Function). Thiếu → 503, không forward idToken sang Apps Script (tránh UrlFetchApp).
  */
 
 import { verifyGoogleIdToken } from '../lib/verifyGoogleIdToken.js';
@@ -20,11 +14,39 @@ function proxySecret(env) {
   return String(env?.SHEET_BRIDGE_PROXY_SECRET || env?.BRIDGE_PROXY_SECRET || '').trim();
 }
 
+/** GET — kiểm tra Function sống + secret đã bind (không lộ giá trị). */
+export async function onRequestGet(context) {
+  const secret = proxySecret(context.env);
+  const target = bridgeTarget(context.env);
+  return Response.json({
+    ok: true,
+    service: 'lichkhoa-sheet-bridge-proxy',
+    hasBridgeUrl: Boolean(target),
+    hasProxySecret: Boolean(secret),
+    hint: secret
+      ? 'Secret OK — POST /api/sheet-bridge sẽ xác thực token tại Cloudflare.'
+      : 'THIẾU secret runtime. Cloudflare Variables: thêm BRIDGE_PROXY_SECRET hoặc SHEET_BRIDGE_PROXY_SECRET → Save → Retry deployment (bắt buộc sau khi thêm biến).',
+  });
+}
+
 export async function onRequestPost(context) {
   const target = bridgeTarget(context.env);
   if (!target) {
     return Response.json(
       { error: 'Chưa cấu hình SHEET_BRIDGE_URL / VITE_SHEET_BRIDGE_URL trên Cloudflare Pages.' },
+      { status: 503 }
+    );
+  }
+
+  const secret = proxySecret(context.env);
+  if (!secret) {
+    return Response.json(
+      {
+        error:
+          'Proxy chưa thấy secret runtime (BRIDGE_PROXY_SECRET / SHEET_BRIDGE_PROXY_SECRET). ' +
+          'Cloudflare → Settings → Variables → thêm biến (Production) → Save → ' +
+          'Deployments → Retry deployment. Không cần chạy authorize UrlFetchApp.',
+      },
       { status: 503 }
     );
   }
@@ -43,24 +65,21 @@ export async function onRequestPost(context) {
     return Response.json({ error: 'Body không phải JSON.' }, { status: 400 });
   }
 
-  const secret = proxySecret(context.env);
-  if (secret) {
-    try {
-      const email = await verifyGoogleIdToken(
-        payload.idToken,
-        context.env.VITE_GOOGLE_CLIENT_ID || context.env.GOOGLE_CLIENT_ID || ''
-      );
-      payload = {
-        ...payload,
-        verifiedEmail: email,
-        proxySecret: secret,
-      };
-    } catch (error) {
-      return Response.json(
-        { error: error?.message || 'Token Google không hợp lệ.' },
-        { status: error?.status || 401 }
-      );
-    }
+  try {
+    const email = await verifyGoogleIdToken(
+      payload.idToken,
+      context.env.VITE_GOOGLE_CLIENT_ID || context.env.GOOGLE_CLIENT_ID || ''
+    );
+    payload = {
+      ...payload,
+      verifiedEmail: email,
+      proxySecret: secret,
+    };
+  } catch (error) {
+    return Response.json(
+      { error: error?.message || 'Token Google không hợp lệ.' },
+      { status: error?.status || 401 }
+    );
   }
 
   try {
@@ -103,7 +122,7 @@ export async function onRequestOptions() {
   return new Response(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Access-Control-Max-Age': '86400',
     },
