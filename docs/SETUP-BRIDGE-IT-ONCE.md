@@ -169,6 +169,14 @@ IT **không** deploy lại bridge khi thêm khoa mới — chỉ cần Sheet đ�
 
 **Không** đổi URL `/exec` trên Cloudflare.
 
+### F-307 — máy mới tự nhận sổ theo email
+
+Bản `Code.gs` có `resolveMySheets` + nhớ email khi sync. Sau **New version**:
+
+1. Trên máy đã có sổ: mở app → **Đồng bộ từ Sheet** (một lần) để bridge ghi nhớ email.
+2. Máy/trình duyệt mới: chỉ **Đăng nhập Google** → app tự gắn sổ (không điền link).
+3. (Tuỳ chọn lâu dài) `VITE_HOSPITAL_CATALOG_SHEET_ID` / `VITE_DEFAULT_SPREADSHEET_ID` — xem [HOSPITAL-CATALOG.md](./HOSPITAL-CATALOG.md).
+
 ---
 
 ## Xử lý lỗi thường gặp

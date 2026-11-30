@@ -35,6 +35,11 @@ function doPost(e) {
     return handleDiscoverKhoas_(body, email);
   }
 
+  // F-307 — máy mới: lấy sổ đã nhớ theo email (không cần spreadsheetId).
+  if (action === 'resolveMySheets') {
+    return handleResolveMySheets_(email);
+  }
+
     var spreadsheetId = assertSpreadsheetId_(body.spreadsheetId);
     if (!spreadsheetId) {
       return jsonOut({ error: 'Thiếu spreadsheetId hoặc idToken.' }, 400);
@@ -49,6 +54,7 @@ function doPost(e) {
 
     if (action === 'getProfile') {
       if (nhanSuEmpty) {
+        rememberSheetForEmail_(email, ss);
         return jsonOut({
           email: email,
           bootstrapEligible: true,
@@ -59,6 +65,7 @@ function doPost(e) {
       if (!actorProfile.allowed) {
         return jsonOut({ error: 'Email chưa có trong NhanSu. Liên hệ trưởng khoa.' }, 403);
       }
+      rememberSheetForEmail_(email, ss);
       return jsonOut({
         email: email,
         actor: actorProfile,
@@ -79,6 +86,7 @@ function doPost(e) {
       if (!actorBoot.allowed) {
         return jsonOut({ error: 'Bootstrap xong nhưng email chưa có trong NhanSu. Kiểm tra tab NhanSu.' }, 500);
       }
+      rememberSheetForEmail_(email, ss);
       return jsonOut({ updatedAt: metaUpdatedAt_(ss), actor: actorBoot, email: email });
     }
 
@@ -97,6 +105,7 @@ function doPost(e) {
         tabs.Audit = sheetValues_(ss, 'Audit');
         tabs.MonthSnapshots = sheetValues_(ss, 'MonthSnapshots');
       }
+      rememberSheetForEmail_(email, ss);
       return jsonOut({ tabs: tabs, updatedAt: metaUpdatedAt_(ss), actor: actor });
     }
 
@@ -136,6 +145,7 @@ function doPost(e) {
       });
       // Chỉ bump _meta khi thật sự ghi được tab — tránh FE tưởng đã lưu trong khi canEdit bỏ qua.
       if (written.length) touchMetaUpdatedAt_(ss);
+      if (written.length) rememberSheetForEmail_(email, ss);
       return jsonOut({
         updatedAt: metaUpdatedAt_(ss),
         written: written,
@@ -301,6 +311,107 @@ function emailHasKhoaAccess_(targetSpreadsheetId, email) {
   } catch (err) {
     return null;
   }
+}
+
+/** F-307 — Script Properties: email → sổ đã sync thành công. */
+var SHEETMAP_PREFIX_ = 'sheetmap:';
+var SHEETMAP_MAX_ = 40;
+
+function sheetMapKey_(email) {
+  return SHEETMAP_PREFIX_ + String(email || '').toLowerCase();
+}
+
+function readSheetMap_(email) {
+  var raw = PropertiesService.getScriptProperties().getProperty(sheetMapKey_(email)) || '[]';
+  try {
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function writeSheetMap_(email, list) {
+  var trimmed = (list || []).slice(0, SHEETMAP_MAX_);
+  PropertiesService.getScriptProperties().setProperty(
+    sheetMapKey_(email),
+    JSON.stringify(trimmed)
+  );
+}
+
+function rememberSheetForEmail_(email, ss) {
+  if (!email || !ss) return;
+  var id = '';
+  try {
+    id = String(ss.getId() || '').trim();
+  } catch (e) {
+    return;
+  }
+  if (!id) return;
+  var label = '';
+  try {
+    label = String(ss.getName() || '').trim();
+  } catch (e2) {
+    label = '';
+  }
+  var list = readSheetMap_(email).filter(function (item) {
+    return item && item.spreadsheetId && item.spreadsheetId !== id;
+  });
+  list.unshift({
+    spreadsheetId: id,
+    label: label,
+    at: new Date().toISOString()
+  });
+  writeSheetMap_(email, list);
+}
+
+function handleResolveMySheets_(email) {
+  var remembered = readSheetMap_(email);
+  var keep = [];
+  var khoas = [];
+  remembered.forEach(function (entry) {
+    var sid = '';
+    try {
+      sid = assertSpreadsheetId_(entry && entry.spreadsheetId);
+    } catch (badId) {
+      return;
+    }
+    if (!sid) return;
+    try {
+      var ss = SpreadsheetApp.openById(sid);
+      var staff = rowsToStaff_(sheetValues_(ss, 'NhanSu'));
+      var label = String((entry && entry.label) || '').trim();
+      try {
+        if (!label) label = String(ss.getName() || '').trim();
+      } catch (eName) { /* keep */ }
+      if (!label) label = 'Sổ …' + sid.slice(-6);
+
+      if (isNhanSuEmpty_(staff)) {
+        // Đã remember khi bootstrap / sheet trống — giữ để máy mới tiếp tục thiết lập.
+        keep.push({ spreadsheetId: sid, label: label, at: entry.at || '' });
+        khoas.push({
+          slug: 's-' + sid.slice(-8),
+          label: label,
+          spreadsheetId: sid,
+          actorKind: 'admin'
+        });
+        return;
+      }
+      var actor = resolveActor_(email, staff);
+      if (!actor.allowed) return;
+      keep.push({ spreadsheetId: sid, label: label, at: entry.at || '' });
+      khoas.push({
+        slug: 's-' + sid.slice(-8),
+        label: label,
+        spreadsheetId: sid,
+        actorKind: actor.kind
+      });
+    } catch (err) {
+      // Mất share / ID sai — bỏ khỏi map.
+    }
+  });
+  writeSheetMap_(email, keep);
+  return jsonOut({ email: email, khoas: khoas });
 }
 
 function handleDiscoverKhoas_(body, email) {
