@@ -25,7 +25,7 @@ import { mergeTasksOnPull } from '../../logic/tasksPullMerge.js';
 import { mergeStoreStaffLoginEmails } from '../../logic/sheetStore/staffIdentityMerge.js';
 import { hasPendingSheetEdits, isEditQuietPeriod } from '../../logic/pendingSheetEdits.js';
 import { hasSheetPreviewSession } from '../account/previewSession';
-import { getGoogleIdToken } from './googleIdToken';
+import { getGoogleIdToken, subscribeGoogleIdToken } from './googleIdToken';
 import {
   isBridgeAbortError,
   isCloudMetaFresh,
@@ -462,6 +462,21 @@ export function useSheetSync({
       window.clearInterval(timer);
     };
   }, [bootstrapOpen, pullFromSheet, syncAuthReady]);
+
+  // Token Google cấp lại (hết hạn ~1h / F5 mất sessionStorage) → kéo Sheet ngay.
+  useEffect(() => {
+    if (!isSheetBackend() || !syncAuthReady || bootstrapOpen) return undefined;
+    return subscribeGoogleIdToken((token) => {
+      if (!token) {
+        refreshSyncBlockerNotice();
+        return;
+      }
+      forcePullRef.current = true;
+      setSheetSyncError('');
+      setSheetSyncNotice('Đã có token Google — đang đồng bộ Sheet…');
+      void pullFromSheetRef.current?.(true, { announce: true });
+    });
+  }, [bootstrapOpen, refreshSyncBlockerNotice, syncAuthReady]);
 
   const manualPull = useCallback(() => {
     forcePullRef.current = true;

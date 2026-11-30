@@ -84,6 +84,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-49 | Push / pull / interval nền fail mạng (`BRIDGE_NETWORK`) | Có cache local: không banner đỏ (trừ `announce`). **Chưa có cache** (máy mới / `?sheet=`): **luôn** `sheetSyncError` — không được im lặng rồi hiện «Chưa có nhân sự» |
 | BR-304-50 | Sheet backend + roster local trống | Card «Liên kết hồ sơ» nói rõ cần Đồng bộ từ Sheet; không đổ lỗi «Admin chưa thêm BS» khi Sheet NhanSu đã có dữ liệu |
 | BR-304-51 | Cloudflare có `SHEET_BRIDGE_PROXY_SECRET` + Apps Script `BRIDGE_PROXY_SECRET` khớp | Proxy xác thực `idToken` → gửi `verifiedEmail`; Apps Script **không** gọi UrlFetchApp (hết lỗi authorize 5b) |
+| BR-304-52 | Sheet session còn email nhưng không còn GIS `idToken` (hết hạn / đóng tab) | Banner + Account bảo bấm Google lại; khi có token mới → **force pull** Sheet (không F5) |
 
 ## Test cases
 

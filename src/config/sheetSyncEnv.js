@@ -30,7 +30,9 @@ export function sheetSyncBlockers(ctx = {}) {
       'Bạn đang ở «Vào xem trước» — không đồng bộ Sheet. Đăng xuất và đăng nhập Google (email khớp tab NhanSu).'
     );
   } else if (ctx.googleSignedIn === false) {
-    blockers.push('Cần đăng nhập Google để kéo dữ liệu từ Sheet (email khớp tab NhanSu).');
+    blockers.push(
+      'Token Google hết hạn hoặc chưa cấp lại (~1 giờ). Bấm nút «Đăng nhập bằng Google» trên Tài khoản (một cái là đủ) — không cần F5. Sau đó Đồng bộ từ Sheet.'
+    );
   }
   return blockers;
 }
