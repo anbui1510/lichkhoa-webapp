@@ -130,7 +130,7 @@ Nếu vẫn lỗi: **Cài đặt dự án** → bật **Hiển thị appsscript.
 | Lỗi web | Việc |
 |---------|------|
 | UrlFetchApp / `external_request` | **Ưu tiên mục 5c** (proxy secret). Hoặc chạy `authorizeBridgeOnce` (5b) |
-| `SpreadsheetApp.openById` / `spreadsheets` | Chạy `authorizeSpreadsheetOnce` hoặc `authorizeBridgeAllOnce` + share Sheet cho Gmail deploy |
+| `SpreadsheetApp.openById` / *Required permissions: spreadsheets* | **Chỉ** chạy `authorizeSpreadsheetOnce` (hoặc `authorizeBridgeAllOnce`) → Cho phép → **New version**. Share Sheet **Editor** cho Gmail deploy. Proxy secret **không** thay bước này |
 | Vẫn lỗi sau bước trên | **Xóa** deployment Web → tạo deployment **mới** → cập nhật `VITE_SHEET_BRIDGE_URL` nếu URL đổi → Retry Cloudflare |
 
 ---

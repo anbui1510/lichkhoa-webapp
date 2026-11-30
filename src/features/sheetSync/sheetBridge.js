@@ -40,6 +40,14 @@ function normalizeBridgeError(message) {
     );
   }
   if (/spreadsheetId không hợp lệ/i.test(msg)) return msg;
+  if (/SpreadsheetApp\.openById|auth\/spreadsheets|permission to call SpreadsheetApp/i.test(msg)) {
+    return (
+      'Bridge (Gmail IT deploy) chưa được cấp quyền Google Sheets. ' +
+      'Apps Script editor → chọn hàm authorizeSpreadsheetOnce → Chạy → Cho phép (quyền Sheets) → ' +
+      'Deploy → Manage → Edit → New version. Sheet phải Share Editor cho đúng Gmail deploy. ' +
+      'Không liên quan UrlFetchApp / proxy secret.'
+    );
+  }
   if (/UrlFetchApp|external_request|BRIDGE_PROXY_SECRET|authorizeBridge/i.test(msg)) {
     // Giữ nguyên message từ bridge/proxy nếu đã hướng dẫn 5c; không đè bản cũ 5b.
     if (/SHEET_BRIDGE_PROXY_SECRET|mục 5c|proxy/i.test(msg)) return msg;
