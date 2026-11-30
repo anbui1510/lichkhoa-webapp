@@ -42,7 +42,8 @@ export function ConnectSheetDialog({ open, onOpenChange, onConnected }) {
           <DialogTitle>Kết nối sổ lịch khoa</DialogTitle>
           <DialogDescription>
             Admin khoa: làm theo checklist bên dưới (vd. Tiêu hóa), rồi dán link Sheet tại đây.
-            Chrome ẩn danh không nhớ sổ đã lưu — dùng link có <code>?sheet=ID</code> hoặc đăng nhập trình duyệt thường sau khi lưu một lần.
+            Lưu một lần trên máy này (hoặc link <code>?sheet=ID</code>). Sau khi bridge F-307 đã deploy,
+            máy mới đăng nhập cùng Google sẽ tự nhận sổ — không cần điền lại mỗi lần.
           </DialogDescription>
         </DialogHeader>
         <KhoaSetupGuide

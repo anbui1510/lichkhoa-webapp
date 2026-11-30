@@ -127,6 +127,7 @@ import { ConnectSheetDialog } from './features/sheetSync/ConnectSheetDialog';
 import { BootstrapKhoaDialog } from './features/sheetSync/BootstrapKhoaDialog';
 import { KhoaDiscoveryDialog } from './features/sheetSync/KhoaDiscoveryDialog';
 import { useKhoaDiscovery } from './features/sheetSync/useKhoaDiscovery';
+import { useRememberedSheets } from './features/sheetSync/useRememberedSheets';
 import { useSheetSync } from './features/sheetSync/useSheetSync';
 import { hospitalCatalogEnabled } from './config/hospitalCatalog';
 import { getGoogleIdToken } from './features/sheetSync/googleIdToken';
@@ -461,6 +462,12 @@ export function App() {
     onPickKhoa: handlePickCatalogKhoa,
   });
 
+  const rememberedSheets = useRememberedSheets({
+    syncAuthReady,
+    accountEmail: account.user?.email,
+    onPickKhoa: handlePickCatalogKhoa,
+  });
+
   const handleDeptIdentitySave = useCallback(async ({ id, name, code }) => {
     setStore((prev) => {
       const oldId = prev.activeDeptId || prev.departments?.[0]?.id;
@@ -569,8 +576,16 @@ export function App() {
     if (hospitalCatalogEnabled()) return false;
     if (!isSheetBackend() || !syncAuthReady || hasSheetPreviewSession()) return false;
     ensureSpreadsheetFromTenant();
-    return !getSpreadsheetId();
-  }, [syncAuthReady, sheetConnectionRevision]);
+    if (getSpreadsheetId()) return false;
+    // F-307: đợi lookup sổ theo email xong mới hiện banner «chưa biết sổ».
+    if (!rememberedSheets.rememberedChecked || rememberedSheets.rememberedLoading) return false;
+    return true;
+  }, [
+    syncAuthReady,
+    sheetConnectionRevision,
+    rememberedSheets.rememberedChecked,
+    rememberedSheets.rememberedLoading,
+  ]);
 
   useEffect(() => {
     if (!isSheetBackend() || !syncAuthReady) return;
@@ -2381,7 +2396,7 @@ export function App() {
               background: 'var(--muted, #f1f5f9)',
             }}
           >
-            Chưa có sổ lịch trên trình duyệt này.
+            Máy/trình duyệt này chưa gắn sổ (không phải mỗi lần đăng nhập). Lưu một lần hoặc mở link có ?sheet=.
             {canEditSheetConnection(actor) ? (
               <button
                 type="button"
@@ -2464,6 +2479,20 @@ export function App() {
         onSheetSync={isSheetBackend() && syncAuthReady ? () => sheetSync.manualPull() : undefined}
         sheetSyncTitle={sheetSyncTitle}
       />
+      {!hospitalCatalogEnabled() && syncAuthReady && rememberedSheets.rememberedLoading && (
+        <div
+          className="sheet-sync-banner"
+          role="status"
+          style={{
+            padding: '8px 16px',
+            fontSize: '0.85rem',
+            background: 'var(--muted, #f1f5f9)',
+            borderBottom: '1px solid var(--border, #e2e8f0)',
+          }}
+        >
+          Đang tìm sổ đã gắn với email Google…
+        </div>
+      )}
       {hospitalCatalogEnabled() && syncAuthReady && khoaDiscovery.catalogLoading && (
         <div className="sheet-sync-banner" role="status" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
           Đang tìm khoa theo email đăng nhập…
@@ -2499,8 +2528,9 @@ export function App() {
           }}
         >
           <span>
-            Trình duyệt này chưa biết sổ Google Sheet (ẩn danh xóa bộ nhớ). Dùng link có{' '}
-            <code>?sheet=</code> hoặc lưu sổ một lần — URL sẽ được gắn để lần sau mở lại.
+            Máy/trình duyệt này chưa gắn sổ Google Sheet (bộ nhớ local trống — không phải mỗi lần đăng nhập).
+            Lưu sổ một lần trên máy này, hoặc mở link có <code>?sheet=</code>. Sau khi IT deploy bridge F-307,
+            lần sau máy mới sẽ tự nhận sổ theo email Google.
           </span>
           {canEditSheetConnection(actor) ? (
             <button
@@ -2569,6 +2599,13 @@ export function App() {
             onOpenChange={khoaDiscovery.setCatalogPickerOpen}
             entries={khoaDiscovery.catalogEntries}
             loading={khoaDiscovery.catalogLoading}
+            onSelect={handlePickCatalogKhoa}
+          />
+          <KhoaDiscoveryDialog
+            open={rememberedSheets.rememberedPickerOpen}
+            onOpenChange={rememberedSheets.setRememberedPickerOpen}
+            entries={rememberedSheets.rememberedEntries}
+            loading={rememberedSheets.rememberedLoading}
             onSelect={handlePickCatalogKhoa}
           />
         </>

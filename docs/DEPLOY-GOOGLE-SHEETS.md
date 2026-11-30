@@ -79,6 +79,7 @@ Host thư mục `dist/` — khuyến nghị [Cloudflare Pages](./DEPLOY-CLOUDFLA
 3. TK lần đầu: **Đăng nhập Google** → (nếu cần) **Kết nối sổ** → dialog **Thiết lập khoa mới** → ghi admin + dữ liệu app lên Sheet.
 4. **Đồng bộ:** sửa trên app → tự push Sheet; sửa trên Sheet → app kéo khi quay lại tab, ~45s, hoặc nút **Đồng bộ** (navbar).
 5. Nhân viên: cùng URL → Google login (email phải có `loginEmail` trên NhanSu do admin thêm — ví dụ `anbui1510@gmail.com`).
+6. **Máy mới (F-307):** không bắt điền link mỗi lần nếu bridge đã New version có `resolveMySheets` và máy cũ đã sync một lần (nhớ email→sổ). Hoặc dùng `?sheet=` / `VITE_DEFAULT_SPREADSHEET_ID` / catalog F-306.
 
 **Lỗi banner «API Key không hợp lệ»:** bridge Apps Script cũ hoặc chưa link GCP → làm bước 5–7 mục 2; tab **NhanSu** phải có `loginEmail` trùng Gmail đăng nhập.
 6. Admin đổi file: **Tài khoản → Sổ lịch Google Sheet → Lưu** (pull Sheet mới).

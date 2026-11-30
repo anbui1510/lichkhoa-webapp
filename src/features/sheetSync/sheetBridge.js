@@ -164,4 +164,8 @@ export const sheetBridge = {
       limit,
     }, opts);
   },
+  /** F-307 — sổ đã nhớ theo email (máy mới, không cần spreadsheetId). */
+  async resolveMySheets(opts) {
+    return postBridge({ action: 'resolveMySheets' }, opts);
+  },
 };

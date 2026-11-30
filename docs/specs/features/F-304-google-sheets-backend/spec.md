@@ -33,6 +33,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | `getProfile` | `{ spreadsheetId, idToken }` | `{ email, actor, updatedAt }` hoặc `{ bootstrapEligible: true, email, updatedAt }` khi NhanSu trống |
 | `bootstrap` | `{ spreadsheetId, idToken, tabs }` | `{ updatedAt, actor }` — chỉ khi NhanSu trống; 409 nếu đã có nhân sự |
 | `discoverKhoas` | `{ catalogSpreadsheetId, idToken, offset?, limit? }` | F-306 — `{ khoas[], nextOffset, catalogRows }` |
+| `resolveMySheets` | `{ idToken }` | F-307 — `{ email, khoas[] }` sổ đã nhớ theo email |
 | `pull` | `{ spreadsheetId, idToken }` | `{ tabs, meta, updatedAt }` |
 | `push` | `{ spreadsheetId, idToken, tabs }` | `{ updatedAt, written[], skipped[] }` — chỉ bump `_meta` khi `written.length > 0` |
 
@@ -48,7 +49,7 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-06 | Member | Không đổi link Sheet; xem read-only |
 | BR-304-16 | **guest** (Google OK, chưa trong NhanSu file đang trỏ) | Được lưu link Sheet mới (thiết lập khoa khác) |
 | BR-304-17 | `getSpreadsheetId` | `localStorage` admin lưu **ưu tiên** hơn `VITE_DEFAULT_SPREADSHEET_*` |
-| BR-304-18 | Đăng nhập (kể cả ẩn danh) | **Không** auto-modal checklist; `?sheet=` trên URL hoặc `VITE_DEFAULT_SPREADSHEET_ID`; chưa có sổ → banner + nút «Chọn / lưu sổ» (admin/guest) | 
+| BR-304-18 | Đăng nhập (kể cả ẩn danh) | **Không** auto-modal checklist; `?sheet=` / tenant / F-307 `resolveMySheets` / F-306 catalog; chưa có sổ → banner + nút «Chọn / lưu sổ» (admin/guest) — **không** bắt điền lại mỗi lần login trên cùng máy | 
 | BR-304-07 | Admin lưu link mới hợp lệ | Pull Sheet mới; lỗi bridge/403 hiển thị cho user |
 | BR-304-08 | NhanSu không có dòng `id` | `getProfile` 200 + `bootstrapEligible: true` (không 403) |
 | BR-304-09 | `bootstrap` khi NhanSu trống | Ghi tabs từ payload; caller trở thành admin trên Sheet |
