@@ -80,6 +80,10 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | BR-304-45 | `fetch` bridge lỗi mạng tạm (thoát/đăng nhập liên tục, Apps Script bận) | FE **retry** tối đa 5 lần (backoff dài, queue tuần tự); logout **abort** request đang chạy; lỗi cuối thông báo tạm thời — **không** đổ mặc định cho `VITE_SHEET_BRIDGE_URL` nếu trước đó vẫn sync được |
 | BR-304-46 | Pull chồng khi login lại nhanh | Coalesce / chờ pull đang chạy; abort phiên cũ khi `syncAuthReady` tắt |
 | BR-304-47 | F5 khi đã có cache local + `_meta.updatedAt` mới (&lt; 15 phút) | **Không** gọi bridge ngay; sync nền im lặng; fail tự động **không** hiện notice. Chỉ báo khi user bấm «Đồng bộ từ Sheet» |
+| BR-304-48 | Browser → Apps Script | FE gọi **same-origin** `POST /api/sheet-bridge` (Pages Function / Vite middleware proxy tới `VITE_SHEET_BRIDGE_URL`); hết CORS/HTML 403 từ `script.google.com`. Fallback direct URL khi proxy 404/405 |
+| BR-304-49 | Push / pull / interval nền fail mạng (`BRIDGE_NETWORK`) | Có cache local: không banner đỏ (trừ `announce`). **Chưa có cache** (máy mới / `?sheet=`): **luôn** `sheetSyncError` — không được im lặng rồi hiện «Chưa có nhân sự» |
+| BR-304-50 | Sheet backend + roster local trống | Card «Liên kết hồ sơ» nói rõ cần Đồng bộ từ Sheet; không đổ lỗi «Admin chưa thêm BS» khi Sheet NhanSu đã có dữ liệu |
+| BR-304-51 | Cloudflare có `SHEET_BRIDGE_PROXY_SECRET` + Apps Script `BRIDGE_PROXY_SECRET` khớp | Proxy xác thực `idToken` → gửi `verifiedEmail`; Apps Script **không** gọi UrlFetchApp (hết lỗi authorize 5b) |
 
 ## Test cases
 
@@ -128,6 +132,9 @@ Mỗi khoa dùng **một Google Spreadsheet** (tab có cấu trúc) làm nguồn
 | TC-F304-45c | backoff delay | base × 2^n |
 | TC-F304-47 | localStoreHasUsableSheetCache | staff/tasks → true |
 | TC-F304-48 | isCloudMetaFresh | trong TTL → true |
+| TC-F304-49 | shouldFallbackToDirectBridge | 404/405 → true; 200/502 → false |
+| TC-F304-50 | BRIDGE_NETWORK | isRetryableBridgeNetworkError true |
+| TC-F304-51 | Máy mới không cache + BRIDGE_NETWORK | phải set sheetSyncError (không soft-nuốt) |
 
 ## Definition of Done
 

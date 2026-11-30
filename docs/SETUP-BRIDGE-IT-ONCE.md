@@ -79,7 +79,19 @@ Bridge sẽ kiểm tra token Google đúng ứng dụng (`aud`).
 
 Giữ URL này — không đổi khi **chỉnh code** (xem bước 7).
 
-### Bước 5b — Ủy quyền UrlFetchApp (**một lần** / Gmail deploy — không làm lại mỗi ngày)
+### Bước 5c — **Khuyến nghị:** proxy xác thực token (không cần UrlFetchApp / không Chạy authorize)
+
+Lỗi *UrlFetchApp* / *authorizeBridgeAllOnce* lặp lại → dùng cách này:
+
+1. Cloudflare Pages → **Settings → Variables** → thêm **`SHEET_BRIDGE_PROXY_SECRET`** = một chuỗi bí mật dài (Production + Preview). Ví dụ tạo: `openssl rand -hex 24`.
+2. Apps Script → **Cài đặt dự án** → **Script properties** → thêm  
+   `BRIDGE_PROXY_SECRET` = **cùng chuỗi** với bước 1.
+3. Dán `Code.gs` bản repo có `resolveRequestEmail_` → **Deploy → Manage → Edit → New version** (giữ URL `/exec`).
+4. Retry Cloudflare (để Pages Function nhận secret).
+
+Sau đó web xác thực Google token trên Cloudflare; Apps Script **không** gọi UrlFetchApp → hết lỗi 5b.
+
+### Bước 5b — Ủy quyền UrlFetchApp (cách cũ — chỉ khi chưa làm 5c)
 
 Web chạy **Execute as: Me** → Gmail deploy phải **tự cấp quyền trong editor**, không chỉ Test users OAuth web.
 
@@ -117,7 +129,7 @@ Nếu vẫn lỗi: **Cài đặt dự án** → bật **Hiển thị appsscript.
 
 | Lỗi web | Việc |
 |---------|------|
-| UrlFetchApp / `external_request` | Chạy `authorizeBridgeOnce` |
+| UrlFetchApp / `external_request` | **Ưu tiên mục 5c** (proxy secret). Hoặc chạy `authorizeBridgeOnce` (5b) |
 | `SpreadsheetApp.openById` / `spreadsheets` | Chạy `authorizeSpreadsheetOnce` hoặc `authorizeBridgeAllOnce` + share Sheet cho Gmail deploy |
 | Vẫn lỗi sau bước trên | **Xóa** deployment Web → tạo deployment **mới** → cập nhật `VITE_SHEET_BRIDGE_URL` nếu URL đổi → Retry Cloudflare |
 
@@ -142,9 +154,10 @@ Kỳ vọng JSON:
 ## Bước 7 — Gắn lên Cloudflare (một lần)
 
 1. Cloudflare Pages → project `lichkhoa-webapp` → **Settings** → **Variables**.
-2. `VITE_SHEET_BRIDGE_URL` = URL `/exec` ở bước 5.
+2. `VITE_SHEET_BRIDGE_URL` = URL `/exec` ở bước 5 (dùng cả build SPA **và** Pages Function `POST /api/sheet-bridge`).
 3. Đã có: `VITE_DATA_BACKEND=sheet`, `VITE_GOOGLE_CLIENT_ID=...`
-4. **Retry deployment** (build lại).
+4. **Retry deployment** (build lại) — sau khi `functions/api/sheet-bridge.js` đã có trên branch deploy.
+5. Kiểm tra trên app: Network tab thấy `POST /api/sheet-bridge` (không bắt buộc gọi thẳng `script.google.com` từ browser).
 
 ---
 

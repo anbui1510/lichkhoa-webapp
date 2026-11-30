@@ -3,17 +3,21 @@
 ## Kiến trúc
 
 ```
-SPA → sheetSync (idToken) → Apps Script Web App → Spreadsheet tabs
+SPA → POST /api/sheet-bridge (Pages Function / Vite proxy)
+         → Apps Script Web App → Spreadsheet tabs
          ↓
     sheetStore import/export ↔ LICHKHOA_DATA_STORE_V1 (cache localStorage)
          ↓
     F-301 access.js (actor từ NhanSu + email Google)
 ```
 
-### Bridge fetch (BR-304-45/46/47)
+Fallback (dev / thiếu Function): `sheetBridge` gọi thẳng `VITE_SHEET_BRIDGE_URL` khi proxy trả 404/405.
 
+### Bridge fetch (BR-304-45…49)
+
+- `functions/api/sheet-bridge.js`: proxy server-side → `SHEET_BRIDGE_URL` / `VITE_SHEET_BRIDGE_URL` (tránh CORS browser).
 - `bridgeRetry.js` + `bridgeQueue.js` + `sheetBridge`: queue tuần tự, retry mạng / 429|502|503 (backoff dài), `AbortSignal` khi logout.
-- `useSheetSync`: F5 cache fresh (&lt;15p) → không gọi bridge ngay; sync nền im lặng; chỉ announce khi bấm Đồng bộ.
+- `useSheetSync`: F5 cache fresh (&lt;15p) → không gọi bridge ngay; push/pull nền fail mạng **không** banner đỏ; chỉ announce khi bấm Đồng bộ.
 
 ## Tab Sheet (hàng 1 = header)
 

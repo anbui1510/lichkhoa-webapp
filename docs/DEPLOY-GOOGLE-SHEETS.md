@@ -41,7 +41,7 @@ Dùng **dự án Apps Script độc lập** ([script.google.com](https://script.
 3. **Deploy → New deployment → Web app**
    - Execute as: **Me** (Gmail IT — giữ email này để chia sẻ Sheet)
 
-Nếu app báo *UrlFetchApp.fetch* / *script.external_request*: **không** chỉ mở URL Web App trên trình duyệt — lần đó không cấp UrlFetchApp cho POST. Làm [**SETUP-BRIDGE-IT-ONCE.md**](./SETUP-BRIDGE-IT-ONCE.md) **mục 2b + 5b**: `appsscript.json`, chạy **`authorizeBridgeAllOnce`** trong editor (Gmail deploy) → Cho phép → **New version** deploy (Execute as: **Me**). **Không** cần Cho phép lại mỗi lần user đăng nhập — chỉ khi tạo project/deployment mới hoặc mất `oauthScopes` (bảng mục 5b).
+Nếu app báo *UrlFetchApp* / *external_request*: **không** chỉ mở GET URL bridge trên trình duyệt. **Khuyến nghị:** [SETUP-BRIDGE-IT-ONCE.md](./SETUP-BRIDGE-IT-ONCE.md) **mục 5c** — Cloudflare `SHEET_BRIDGE_PROXY_SECRET` + Apps Script property `BRIDGE_PROXY_SECRET` (cùng chuỗi) + New version `Code.gs` (proxy xác thực token, không cần Chạy authorize). Cách cũ 5b (`authorizeBridgeAllOnce`) chỉ khi chưa làm 5c.
    - Who has access: **Anyone** (hoặc domain bệnh viện)
 4. Copy **Web app URL** → Cloudflare `VITE_SHEET_BRIDGE_URL` (mọi khoa dùng chung).
 5. (Tuỳ chọn) Script property `GOOGLE_OAUTH_CLIENT_ID` = Client ID Web.
@@ -70,7 +70,11 @@ VITE_SHEET_BRIDGE_URL=https://script.google.com/macros/s/XXXX/exec \
 npm run build
 ```
 
-Host thư mục `dist/` — khuyến nghị [Cloudflare Pages](./DEPLOY-CLOUDFLARE-PAGES.md) (**Deploy command để trống**). **Không cần** Supabase/Render cho sync lịch. Một project Pages + env tối thiểu ([mẫu](./templates/cloudflare-env-minimal.example.env)); mỗi khoa admin **Lưu kết nối sổ** trong app.
+Host thư mục `dist/` — khuyến nghị [Cloudflare Pages](./DEPLOY-CLOUDFLARE-PAGES.md) (**Deploy command để trống**). Repo có **Pages Function** `functions/api/sheet-bridge.js`: browser gọi `POST /api/sheet-bridge` (same-origin), Function gọi Apps Script — tránh CORS/`Failed to fetch` từ `script.google.com`. Env `VITE_SHEET_BRIDGE_URL` dùng cả lúc build **và** runtime Function (không cần đổi URL nếu trước đó đúng).
+
+**Không cần** Supabase/Render cho sync lịch. Một project Pages + env tối thiểu ([mẫu](./templates/cloudflare-env-minimal.example.env)); mỗi khoa admin **Lưu kết nối sổ** trong app.
+
+Local Vite: middleware proxy cùng path `/api/sheet-bridge` khi có `VITE_SHEET_BRIDGE_URL` trong `.env`.
 
 ## 5. Vận hành khoa
 

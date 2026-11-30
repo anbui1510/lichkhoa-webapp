@@ -1,12 +1,13 @@
-import { getGoogleIdToken } from './googleIdToken';
+import { getGoogleIdToken } from './googleIdToken.js';
 import {
   BRIDGE_FETCH_MAX_ATTEMPTS,
   bridgeRetryDelayMs,
   isBridgeAbortError,
   isRetryableBridgeNetworkError,
+  shouldFallbackToDirectBridge,
   sleepMs,
-} from './bridgeRetry';
-import { enqueueBridgeJob } from './bridgeQueue';
+} from './bridgeRetry.js';
+import { enqueueBridgeJob } from './bridgeQueue.js';
 
 export {
   BRIDGE_FETCH_MAX_ATTEMPTS,
@@ -14,11 +15,14 @@ export {
   bridgeRetryDelayMs,
   isBridgeAbortError,
   isRetryableBridgeNetworkError,
+  shouldFallbackToDirectBridge,
   sleepMs,
   localStoreHasUsableSheetCache,
-} from './bridgeRetry';
+} from './bridgeRetry.js';
 
-const BRIDGE_URL = import.meta.env.VITE_SHEET_BRIDGE_URL || '';
+/** Same-origin Pages Function — hết CORS browser→Apps Script. */
+export const BRIDGE_PROXY_PATH = '/api/sheet-bridge';
+const DIRECT_URL = import.meta.env.VITE_SHEET_BRIDGE_URL || '';
 
 function normalizeBridgeError(message) {
   const msg = String(message || '').trim();
@@ -31,17 +35,18 @@ function normalizeBridgeError(message) {
   if (/^invalid value$/i.test(msg)) {
     return (
       'Token Google hết hạn hoặc ID Sheet sai. Thử: (1) Đăng xuất → đăng nhập lại Google; ' +
-      '(2) Tài khoản → kiểm tra link Sheet (chỉ URL/ID Tim mạch); ' +
+      '(2) Tài khoản → kiểm tra link Sheet; ' +
       '(3) Cloudflare VITE_GOOGLE_CLIENT_ID khớp OAuth Web trên Google Cloud.'
     );
   }
   if (/spreadsheetId không hợp lệ/i.test(msg)) return msg;
-  if (/UrlFetchApp\.fetch|script\.external_request/i.test(msg)) {
+  if (/UrlFetchApp|external_request|BRIDGE_PROXY_SECRET|authorizeBridge/i.test(msg)) {
+    // Giữ nguyên message từ bridge/proxy nếu đã hướng dẫn 5c; không đè bản cũ 5b.
+    if (/SHEET_BRIDGE_PROXY_SECRET|mục 5c|proxy/i.test(msg)) return msg;
     return (
-      'Bridge chưa có quyền UrlFetchApp (xác thực Google token). Mở GET bridge trên trình duyệt chỉ kiểm tra sống — ' +
-      'không thay bước này. IT (Gmail deploy): Apps Script → dán appsscript.json (scope script.external_request) → ' +
-      'chọn hàm authorizeBridgeAllOnce → Chạy → Cho phép → Deploy → Manage → Edit → New version (Execute as: Me). ' +
-      'Chi tiết: docs/SETUP-BRIDGE-IT-ONCE.md mục 5b.'
+      'Bridge chưa UrlFetchApp. Cách mới (khuyến nghị, không cần Chạy authorize): ' +
+      'Cloudflare → SHEET_BRIDGE_PROXY_SECRET + Apps Script Script properties → BRIDGE_PROXY_SECRET ' +
+      '(cùng chuỗi) + Deploy New version Code.gs. Chi tiết: docs/SETUP-BRIDGE-IT-ONCE.md mục 5c.'
     );
   }
   return msg || 'Lỗi đồng bộ Sheet.';
@@ -65,12 +70,55 @@ function abortBridgeError() {
   return err;
 }
 
-async function postBridgeOnce(body, { signal } = {}) {
-  if (!BRIDGE_URL) {
-    const err = new Error('Chưa cấu hình VITE_SHEET_BRIDGE_URL.');
-    err.status = 503;
-    throw err;
+/**
+ * Ưu tiên POST same-origin `/api/sheet-bridge` (Pages Function).
+ * Dev / thiếu Function → gọi thẳng `VITE_SHEET_BRIDGE_URL`.
+ */
+export async function fetchBridgeResponse(payload, { signal } = {}) {
+  let proxyRes = null;
+  try {
+    proxyRes = await fetch(BRIDGE_PROXY_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal,
+      credentials: 'same-origin',
+    });
+  } catch (error) {
+    if (isBridgeAbortError(error)) throw abortBridgeError();
+    proxyRes = null;
   }
+
+  if (proxyRes && !shouldFallbackToDirectBridge(proxyRes.status)) {
+    return proxyRes;
+  }
+
+  if (DIRECT_URL) {
+    try {
+      return await fetch(DIRECT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        signal,
+        credentials: 'omit',
+        mode: 'cors',
+      });
+    } catch (error) {
+      if (isBridgeAbortError(error)) throw abortBridgeError();
+      throw error;
+    }
+  }
+
+  if (proxyRes) return proxyRes;
+
+  const err = new Error(
+    'Chưa cấu hình bridge (proxy /api/sheet-bridge hoặc VITE_SHEET_BRIDGE_URL).'
+  );
+  err.status = 503;
+  throw err;
+}
+
+async function postBridgeOnce(body, { signal } = {}) {
   const idToken = getGoogleIdToken();
   if (!idToken) {
     const err = new Error('Cần đăng nhập Google để đồng bộ Sheet.');
@@ -81,6 +129,7 @@ async function postBridgeOnce(body, { signal } = {}) {
 
   let response = null;
   let lastNetworkError = null;
+  const payloadBase = { ...body };
 
   for (let attempt = 1; attempt <= BRIDGE_FETCH_MAX_ATTEMPTS; attempt += 1) {
     if (signal?.aborted) throw abortBridgeError();
@@ -91,14 +140,7 @@ async function postBridgeOnce(body, { signal } = {}) {
       throw err;
     }
     try {
-      response = await fetch(BRIDGE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...body, idToken: token }),
-        signal,
-        credentials: 'omit',
-        mode: 'cors',
-      });
+      response = await fetchBridgeResponse({ ...payloadBase, idToken: token }, { signal });
     } catch (error) {
       if (isBridgeAbortError(error)) throw abortBridgeError();
       lastNetworkError = error;
@@ -125,7 +167,6 @@ async function postBridgeOnce(body, { signal } = {}) {
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    // Google hay trả HTML 403 (không CORS) → fetch đã throw; nếu lọt được HTML thì coi mạng tạm.
     if (/<!DOCTYPE html/i.test(text) || /ppConfig/i.test(text)) {
       throw networkBridgeError(new Error('Bridge trả HTML thay vì JSON'));
     }
@@ -134,6 +175,10 @@ async function postBridgeOnce(body, { signal } = {}) {
   if (!response.ok || data?.error) {
     const err = new Error(normalizeBridgeError(data?.error) || `Lỗi bridge (${response.status}).`);
     err.status = response.status;
+    // HTML/CORS/proxy-upstream tạm → soft; message nghiệp vụ 401/403 giữ nguyên.
+    if (response.status === 502 || response.status === 0 || response.status === 503) {
+      err.code = 'BRIDGE_NETWORK';
+    }
     throw err;
   }
   return data;

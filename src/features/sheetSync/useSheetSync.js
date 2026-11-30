@@ -75,14 +75,16 @@ export function useSheetSync({
 
   /**
    * @param {{ allowSoft?: boolean, announce?: boolean }} [opts]
-   * announce=false (mặc định F5/interval): im lặng dùng cache + retry nền.
-   * announce=true (nút Đồng bộ): mới hiện lỗi/notice.
+   * Có cache: F5/push nền fail mạng → im lặng + retry (tránh spam).
+   * Chưa có cache (máy mới / ?sheet=): LUÔN hiện lỗi — không được giả «Chưa có nhân sự».
    */
   const reportBridgeFailure = useCallback((error, { allowSoft = true, announce = false } = {}) => {
     if (isBridgeAbortError(error)) return;
     const msg = error?.message || 'Lỗi đồng bộ Sheet.';
     const hasCache = localStoreHasUsableSheetCache(storeRef.current);
-    if (allowSoft && hasCache && isRetryableBridgeNetworkError(error)) {
+    const transient = isRetryableBridgeNetworkError(error) || error?.code === 'BRIDGE_NETWORK';
+    // Soft chỉ khi ĐÃ có NhanSu/Task local — máy mới không cache thì phải báo đỏ.
+    if (allowSoft && transient && hasCache) {
       sheetHydratedRef.current = true;
       setSheetSyncError('');
       if (announce) {
@@ -101,6 +103,16 @@ export function useSheetSync({
       return;
     }
     if (announce || !hasCache) setSheetSyncError(msg);
+    else if (transient) {
+      clearSoftRetries();
+      SOFT_RETRY_MS.forEach((ms) => {
+        const id = window.setTimeout(() => {
+          if (!sessionAbortRef.current || sessionAbortRef.current.signal.aborted) return;
+          void pullFromSheetRef.current?.(true, { announce: false });
+        }, ms);
+        softRetryTimersRef.current.push(id);
+      });
+    }
   }, [clearSoftRetries, storeRef]);
 
   const patchCloudUpdatedAt = useCallback((updatedAt) => {
@@ -409,9 +421,8 @@ export function useSheetSync({
           setSheetSyncError('');
         }
       } catch (error) {
-        if (!isBridgeAbortError(error)) {
-          setSheetSyncError(error?.message || 'Không ghi được lên Sheet.');
-        }
+        // Push nền sau F5 hay fail mạng — không được gắn banner đỏ (lỗi user báo đi báo lại).
+        reportBridgeFailure(error, { announce: false });
       } finally {
         pushInFlightRef.current = false;
         if (pushAgainRef.current) {
@@ -423,7 +434,16 @@ export function useSheetSync({
 
     setCloudPushHandler(runPush);
     return () => setCloudPushHandler(null);
-  }, [bootstrapOpen, ensureSheets, patchCloudUpdatedAt, pullFromSheet, setStore, storeRef, syncAuthReady]);
+  }, [
+    bootstrapOpen,
+    ensureSheets,
+    patchCloudUpdatedAt,
+    pullFromSheet,
+    reportBridgeFailure,
+    setStore,
+    storeRef,
+    syncAuthReady,
+  ]);
 
   // Pull định kỳ + khi quay lại tab
   useEffect(() => {

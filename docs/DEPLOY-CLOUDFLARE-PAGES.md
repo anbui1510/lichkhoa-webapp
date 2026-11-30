@@ -42,6 +42,7 @@ Sau **Retry deployment**, kiểm tra **Source → commit** trùng `main` mới n
 | `VITE_DATA_BACKEND` | `sheet` |
 | `VITE_SHEET_BRIDGE_URL` | URL Web App [Apps Script](./DEPLOY-GOOGLE-SHEETS.md) (một URL dùng cho mọi khoa) |
 | `VITE_GOOGLE_CLIENT_ID` | OAuth Client ID Web — thêm **Authorized JavaScript origins** cho URL Pages (production + preview) |
+| `SHEET_BRIDGE_PROXY_SECRET` | **Khuyến nghị** — chuỗi bí mật trùng Apps Script property `BRIDGE_PROXY_SECRET` (hết lỗi UrlFetchApp; [SETUP 5c](./SETUP-BRIDGE-IT-ONCE.md)) |
 
 Sau khi đổi `VITE_*` → **Retry deployment**.
 
@@ -69,14 +70,19 @@ Link trực tiếp (tuỳ chọn): `https://<app>.pages.dev/?sheet=<spreadsheetI
 - **Google** — đồng bộ Sheet qua bridge (mặc định production).
 - **Vào xem trước** — chỉ khi **không** set `VITE_API_BASE`: vào app với dữ liệu local, **không** gọi bridge.
 
-## 6. SPA routing
+## 6. SPA routing + Sheet bridge proxy
 
 [`public/_redirects`](../public/_redirects) (`/* /index.html 200`) copy vào `dist` khi build.
+
+**Pages Function** [`functions/api/sheet-bridge.js`](../functions/api/sheet-bridge.js) → `POST /api/sheet-bridge` (ưu tiên hơn `_redirects`). Browser gọi same-origin; Function forward tới `VITE_SHEET_BRIDGE_URL` (hoặc `SHEET_BRIDGE_URL`). **Deploy command vẫn để trống** — Cloudflare Pages tự đóng Functions cùng static `dist/`.
+
+Sau merge PR có `functions/`: **Retry deployment** (không đổi env nếu bridge URL đã đúng).
 
 ## 7. Kiểm tra
 
 1. Mở `https://<project>.pages.dev` — app hiển thị, không 404.
 2. Google login → Lưu sổ → **Đồng bộ từ Sheet** (navbar) hoặc chờ pull ~45s.
-3. Bridge: GET URL bridge → `{ ok: true, service: "lichkhoa-sheet-bridge" }` (xem [DEPLOY-GOOGLE-SHEETS.md](./DEPLOY-GOOGLE-SHEETS.md)).
+3. DevTools → Network: `POST /api/sheet-bridge` → 200 JSON (không còn `Failed to fetch` tới `script.google.com`).
+4. Bridge gốc: GET URL `VITE_SHEET_BRIDGE_URL` → `{ ok: true, service: "lichkhoa-sheet-bridge" }` (xem [DEPLOY-GOOGLE-SHEETS.md](./DEPLOY-GOOGLE-SHEETS.md)).
 
 Bridge + Apps Script: [DEPLOY-GOOGLE-SHEETS.md](./DEPLOY-GOOGLE-SHEETS.md) · **Thêm khoa (admin, không code):** [SETUP-KHOA-MOI.md](./SETUP-KHOA-MOI.md) · Nhiều URL: [DEPLOY-MULTI-KHOA.md](./DEPLOY-MULTI-KHOA.md).
